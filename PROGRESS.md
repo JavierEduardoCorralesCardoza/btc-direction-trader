@@ -72,3 +72,12 @@ Run with: `python3 scripts/trading_loop.py`
 - All modules import cleanly with no deprecation warnings
 - Git working tree clean, 5 commits ahead of origin (push failed due to auth - local commits preserved)
 - Project is production-ready for paper trading
+
+### Documentation: Added comprehensive README.md
+- Added detailed project overview with architecture diagram
+- Documented all 5 components (Binance Feed, Direction Predictor, Polymarket Trader, Strategies, Trading Loop)
+- Installation and usage instructions
+- Configuration parameters
+- Data file descriptions
+- Paper trade format and PnL calculation
+- Disclaimer for educational/research use
