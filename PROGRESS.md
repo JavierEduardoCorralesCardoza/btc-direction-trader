@@ -81,3 +81,10 @@ Run with: `python3 scripts/trading_loop.py`
 - Data file descriptions
 - Paper trade format and PnL calculation
 - Disclaimer for educational/research use
+
+### Configuration System: Added config.yaml and src/config.py
+- Centralized configuration for all components (binance, predictor, models, polymarket, trading, strategies, comparison, logging)
+- Deep merge of user config with defaults for flexibility
+- src/binance_feed.py updated to use configuration system
+- Added PyYAML dependency to requirements.txt
+- All 56 tests pass (2 slow model training tests also pass but take ~2 min)
