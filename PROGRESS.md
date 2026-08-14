@@ -61,3 +61,8 @@ Run with: `python3 scripts/trading_loop.py`
 ### Additional: requirements.txt
 - Created `requirements.txt` documenting all dependencies
 - All 58 tests pass with documented dependencies
+
+### Fix: Removed deprecated `n_jobs` parameter from LogisticRegression
+- Fixed FutureWarning: 'n_jobs' has no effect since scikit-learn 1.8 and will be removed in 1.10
+- Updated `src/direction_predictor.py` line 232
+- All 58 tests pass without warnings
