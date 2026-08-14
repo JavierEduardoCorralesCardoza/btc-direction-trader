@@ -11,15 +11,16 @@
 - `get_klines_as_dataframe()` - returns pandas DataFrame with proper datetime index
 - All tests pass using real API calls (no mocks)
 
-## Next Steps
-
-### PRIORITY 2: Direction Predictor (`src/direction_predictor.py`)
-- Features from 1m klines: RSI, MACD, Bollinger Bands, order book imbalance, volume delta, VWAP deviation
-- Models: Logistic Regression, Random Forest, XGBoost, Ensemble
+### PRIORITY 2: Direction Predictor (`src/direction_predictor.py`) ��
+- Features from 1m klines: RSI (7,14,21), MACD, Bollinger Bands, order book imbalance, volume delta, VWAP deviation, volume ratios, volatility, price position, momentum
+- Models: Logistic Regression, Random Forest, XGBoost, Ensemble (weighted by Sharpe)
 - Target: 5-minute direction (Up/Down/Flat with ±0.05% threshold)
-- Backtest on 30 days of 1m data
+- Backtest on 30 days of 1m data (43,200 klines)
 - Metric: Sharpe ratio of simulated PnL
-- Save best model to `models/direction_model.pkl`
+- Best model: Logistic Regression (Sharpe=7.94)
+- Saved to `models/direction_model.pkl`
+
+## Next Steps
 
 ### PRIORITY 3: Polymarket Paper Trader (`src/polymarket_trader.py`)
 

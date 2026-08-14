@@ -1,0 +1,568 @@
+"""
+Direction Predictor for BTC 5-minute price movement.
+Uses features from 1m klines and order book to predict Up/Down/Flat.
+"""
+
+import numpy as np
+import pandas as pd
+from datetime import datetime, timedelta
+from typing import Dict, List, Tuple, Optional, Any
+import pickle
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(__file__))
+from binance_feed import (
+    get_klines_as_dataframe,
+    get_order_book,
+    calculate_order_book_imbalance,
+    get_klines_last_30_days
+)
+
+from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import Pipeline
+from sklearn.metrics import accuracy_score, classification_report
+import xgboost as xgb
+import joblib
+
+
+# Constants
+MODEL_PATH = "models/direction_model.pkl"
+SYMBOL = "BTCUSDT"
+THRESHOLD_PCT = 0.0005  # ±0.05% for Flat classification
+PREDICTION_HORIZON = 5  # 5 minutes ahead
+LOOKBACK_WINDOWS = [5, 15, 30, 60, 120]  # minutes for rolling features
+
+
+def calculate_rsi(prices: pd.Series, period: int = 14) -> pd.Series:
+    """Calculate RSI indicator."""
+    delta = prices.diff()
+    gain = (delta.where(delta > 0, 0)).rolling(window=period).mean()
+    loss = (-delta.where(delta < 0, 0)).rolling(window=period).mean()
+    rs = gain / loss
+    rsi = 100 - (100 / (1 + rs))
+    return rsi
+
+
+def calculate_macd(prices: pd.Series, fast: int = 12, slow: int = 26, signal: int = 9) -> Tuple[pd.Series, pd.Series, pd.Series]:
+    """Calculate MACD, signal line, and histogram."""
+    ema_fast = prices.ewm(span=fast, adjust=False).mean()
+    ema_slow = prices.ewm(span=slow, adjust=False).mean()
+    macd = ema_fast - ema_slow
+    signal_line = macd.ewm(span=signal, adjust=False).mean()
+    histogram = macd - signal_line
+    return macd, signal_line, histogram
+
+
+def calculate_bollinger_bands(prices: pd.Series, period: int = 20, std_dev: float = 2.0) -> Tuple[pd.Series, pd.Series, pd.Series]:
+    """Calculate Bollinger Bands: upper, middle, lower."""
+    middle = prices.rolling(window=period).mean()
+    std = prices.rolling(window=period).std()
+    upper = middle + (std * std_dev)
+    lower = middle - (std * std_dev)
+    return upper, middle, lower
+
+
+def calculate_vwap(df: pd.DataFrame) -> pd.Series:
+    """Calculate VWAP (Volume Weighted Average Price)."""
+    typical_price = (df['high'] + df['low'] + df['close']) / 3
+    vwap = (typical_price * df['volume']).cumsum() / df['volume'].cumsum()
+    return vwap
+
+
+def calculate_volume_delta(df: pd.DataFrame) -> pd.Series:
+    """Calculate volume delta (buy volume - sell volume)."""
+    buy_volume = df['taker_buy_volume']
+    sell_volume = df['volume'] - df['taker_buy_volume']
+    return buy_volume - sell_volume
+
+
+def build_features(df: pd.DataFrame, order_book_imbalance: float = 0.0) -> pd.DataFrame:
+    """
+    Build feature matrix from 1m OHLCV data.
+
+    Args:
+        df: DataFrame with OHLCV data
+        order_book_imbalance: Current order book imbalance
+
+    Returns:
+        DataFrame with features
+    """
+    features = pd.DataFrame(index=df.index)
+    close = df['close']
+    high = df['high']
+    low = df['low']
+    volume = df['volume']
+
+    # Returns
+    features['return_1m'] = close.pct_change()
+    features['return_5m'] = close.pct_change(5)
+    features['return_15m'] = close.pct_change(15)
+    features['return_30m'] = close.pct_change(30)
+    features['return_60m'] = close.pct_change(60)
+
+    # Log returns
+    features['log_return_1m'] = np.log(close / close.shift(1))
+    features['log_return_5m'] = np.log(close / close.shift(5))
+
+    # RSI at multiple periods
+    for period in [7, 14, 21]:
+        features[f'rsi_{period}'] = calculate_rsi(close, period)
+
+    # MACD
+    macd, signal, hist = calculate_macd(close)
+    features['macd'] = macd
+    features['macd_signal'] = signal
+    features['macd_hist'] = hist
+
+    # Bollinger Bands
+    bb_upper, bb_middle, bb_lower = calculate_bollinger_bands(close)
+    features['bb_upper'] = bb_upper
+    features['bb_middle'] = bb_middle
+    features['bb_lower'] = bb_lower
+    features['bb_width'] = (bb_upper - bb_lower) / bb_middle
+    features['bb_position'] = (close - bb_lower) / (bb_upper - bb_lower)
+
+    # VWAP deviation
+    vwap = calculate_vwap(df)
+    features['vwap'] = vwap
+    features['vwap_deviation'] = (close - vwap) / vwap
+
+    # Volume features
+    features['volume_delta'] = calculate_volume_delta(df)
+    features['volume_ma_5'] = volume.rolling(5).mean()
+    features['volume_ma_15'] = volume.rolling(15).mean()
+    features['volume_ratio'] = volume / features['volume_ma_5']
+    features['buy_volume_ratio'] = df['taker_buy_volume'] / volume
+
+    # Volatility
+    features['volatility_5m'] = close.pct_change().rolling(5).std()
+    features['volatility_15m'] = close.pct_change().rolling(15).std()
+    features['volatility_30m'] = close.pct_change().rolling(30).std()
+
+    # Price position relative to recent range
+    for window in [5, 15, 30, 60]:
+        rolling_high = high.rolling(window).max()
+        rolling_low = low.rolling(window).min()
+        features[f'price_position_{window}m'] = (close - rolling_low) / (rolling_high - rolling_low)
+
+    # Order book imbalance (same for all rows, but useful as feature)
+    features['ob_imbalance'] = order_book_imbalance
+
+    # Time features
+    features['hour'] = df.index.hour
+    features['minute'] = df.index.minute
+    features['day_of_week'] = df.index.dayofweek
+
+    # Momentum
+    features['momentum_3'] = close.pct_change(3)
+    features['momentum_5'] = close.pct_change(5)
+    features['momentum_10'] = close.pct_change(10)
+
+    return features
+
+
+def create_target(df: pd.DataFrame, horizon: int = 5, threshold: float = 0.0005) -> pd.Series:
+    """
+    Create target variable: 1=Up, 0=Flat, -1=Down based on future price movement.
+
+    Args:
+        df: DataFrame with close prices
+        horizon: Minutes ahead to predict
+        threshold: Minimum % change to classify as Up/Down
+
+    Returns:
+        Series with target values (-1, 0, 1)
+    """
+    future_return = df['close'].shift(-horizon) / df['close'] - 1
+
+    target = pd.Series(0, index=df.index)
+    target[future_return > threshold] = 1   # Up
+    target[future_return < -threshold] = -1  # Down
+    target[(future_return >= -threshold) & (future_return <= threshold)] = 0  # Flat
+
+    return target
+
+
+def prepare_training_data(
+    klines: List[Dict],
+    order_book_imbalance: float = 0.0,
+    horizon: int = 5,
+    threshold: float = 0.0005
+) -> Tuple[pd.DataFrame, pd.Series]:
+    """
+    Prepare features and target for training.
+
+    Returns:
+        X: Feature matrix, y: Target vector
+    """
+    df = pd.DataFrame(klines)
+    df['timestamp'] = pd.to_datetime(df['open_time'], unit='ms')
+    df.set_index('timestamp', inplace=True)
+    df = df[['open', 'high', 'low', 'close', 'volume', 'quote_volume', 'trades',
+             'taker_buy_volume', 'taker_buy_quote_volume']]
+
+    features = build_features(df, order_book_imbalance)
+    target = create_target(df, horizon, threshold)
+
+    # Align and drop NaN
+    valid_idx = features.dropna().index.intersection(target.dropna().index)
+    X = features.loc[valid_idx]
+    y = target.loc[valid_idx]
+
+    return X, y
+
+
+class DirectionPredictor:
+    """Ensemble direction predictor with multiple models."""
+
+    def __init__(self):
+        self.models = {}
+        self.scalers = {}
+        self.best_model_name = None
+        self.best_sharpe = -np.inf
+        self.feature_names = None
+
+    def train_logistic_regression(self, X: pd.DataFrame, y: pd.Series) -> Pipeline:
+        """Train Logistic Regression with scaling."""
+        pipe = Pipeline([
+            ('scaler', StandardScaler()),
+            ('clf', LogisticRegression(max_iter=1000, class_weight='balanced', random_state=42, n_jobs=-1))
+        ])
+        pipe.fit(X, y)
+        return pipe
+
+    def train_random_forest(self, X: pd.DataFrame, y: pd.Series) -> RandomForestClassifier:
+        """Train Random Forest."""
+        rf = RandomForestClassifier(
+            n_estimators=200,
+            max_depth=15,
+            min_samples_split=10,
+            min_samples_leaf=5,
+            class_weight='balanced',
+            random_state=42,
+            n_jobs=-1
+        )
+        rf.fit(X, y)
+        return rf
+
+    def train_xgboost(self, X: pd.DataFrame, y: pd.Series) -> xgb.XGBClassifier:
+        """Train XGBoost."""
+        # Map labels -1,0,1 to 0,1,2 for XGBoost
+        y_mapped = y.map({-1: 0, 0: 1, 1: 2})
+
+        xgb_clf = xgb.XGBClassifier(
+            n_estimators=200,
+            max_depth=6,
+            learning_rate=0.05,
+            subsample=0.8,
+            colsample_bytree=0.8,
+            random_state=42,
+            n_jobs=-1,
+            eval_metric='mlogloss',
+            objective='multi:softprob',
+            num_class=3
+        )
+        xgb_clf.fit(X, y_mapped)
+        return xgb_clf
+
+    def predict_proba(self, X: pd.DataFrame) -> Dict[str, np.ndarray]:
+        """Get prediction probabilities from all models."""
+        probas = {}
+
+        # Logistic Regression
+        if 'logistic' in self.models:
+            probas['logistic'] = self.models['logistic'].predict_proba(X)
+
+        # Random Forest
+        if 'rf' in self.models:
+            probas['rf'] = self.models['rf'].predict_proba(X)
+
+        # XGBoost
+        if 'xgb' in self.models:
+            probas['xgb'] = self.models['xgb'].predict_proba(X)
+
+        return probas
+
+    def predict_ensemble(self, X: pd.DataFrame, method: str = 'weighted') -> np.ndarray:
+        """
+        Ensemble prediction.
+        method: 'weighted' (by validation performance), 'majority', 'average'
+        """
+        probas = self.predict_proba(X)
+
+        if not probas:
+            raise ValueError("No trained models available")
+
+        if method == 'average':
+            # Simple average of probabilities
+            avg_proba = np.mean(list(probas.values()), axis=0)
+            return np.argmax(avg_proba, axis=1) - 1  # Map back to -1,0,1
+
+        elif method == 'majority':
+            # Majority vote
+            preds = np.array([np.argmax(p, axis=1) for p in probas.values()])
+            # Map 0,1,2 back to -1,0,1
+            preds = preds - 1
+            # Majority vote
+            from scipy import stats
+            mode_result = stats.mode(preds, axis=0)
+            return mode_result.mode.flatten()
+
+        else:  # weighted
+            # Weight by model performance (to be set after evaluation)
+            weights = getattr(self, 'model_weights', {k: 1.0 for k in probas.keys()})
+            weighted_sum = sum(probas[k] * weights.get(k, 1.0) for k in probas)
+            return np.argmax(weighted_sum, axis=1) - 1
+
+    def evaluate_model(self, model, X: pd.DataFrame, y: pd.Series, model_name: str) -> Dict[str, float]:
+        """Evaluate model and return metrics."""
+        if model_name == 'xgb':
+            y_mapped = y.map({-1: 0, 0: 1, 1: 2})
+            y_pred_mapped = model.predict(X)
+            y_pred = pd.Series(y_pred_mapped, index=y.index).map({0: -1, 1: 0, 2: 1})
+        else:
+            y_pred = pd.Series(model.predict(X), index=y.index)
+
+        accuracy = accuracy_score(y, y_pred)
+
+        # Simulated PnL and Sharpe
+        # Assume we bet on predicted direction with 1 unit
+        # Win = 1, Loss = -1, Flat = 0 (no bet)
+        returns = pd.Series(0, index=y.index)
+        for i in range(len(y)):
+            if y_pred.iloc[i] == 1 and y.iloc[i] == 1:
+                returns.iloc[i] = 1
+            elif y_pred.iloc[i] == -1 and y.iloc[i] == -1:
+                returns.iloc[i] = 1
+            elif y_pred.iloc[i] == 1 and y.iloc[i] == -1:
+                returns.iloc[i] = -1
+            elif y_pred.iloc[i] == -1 and y.iloc[i] == 1:
+                returns.iloc[i] = -1
+            # Flat predictions or correct Flat = 0
+
+        sharpe = returns.mean() / returns.std() * np.sqrt(252 * 24 * 60 / 5) if returns.std() > 0 else 0
+
+        return {
+            'accuracy': accuracy,
+            'sharpe': sharpe,
+            'mean_return': returns.mean(),
+            'std_return': returns.std()
+        }
+
+    def train_all(self, X: pd.DataFrame, y: pd.Series) -> Dict[str, Dict]:
+        """Train all models and evaluate."""
+        print(f"Training on {len(X)} samples with {X.shape[1]} features...")
+        self.feature_names = list(X.columns)
+
+        # Split: last 20% for validation
+        split_idx = int(len(X) * 0.8)
+        X_train, X_val = X.iloc[:split_idx], X.iloc[split_idx:]
+        y_train, y_val = y.iloc[:split_idx], y.iloc[split_idx:]
+
+        results = {}
+
+        # Logistic Regression
+        print("Training Logistic Regression...")
+        self.models['logistic'] = self.train_logistic_regression(X_train, y_train)
+        results['logistic'] = self.evaluate_model(self.models['logistic'], X_val, y_val, 'logistic')
+        print(f"  Logistic: Acc={results['logistic']['accuracy']:.4f}, Sharpe={results['logistic']['sharpe']:.4f}")
+
+        # Random Forest
+        print("Training Random Forest...")
+        self.models['rf'] = self.train_random_forest(X_train, y_train)
+        results['rf'] = self.evaluate_model(self.models['rf'], X_val, y_val, 'rf')
+        print(f"  RF: Acc={results['rf']['accuracy']:.4f}, Sharpe={results['rf']['sharpe']:.4f}")
+
+        # XGBoost
+        print("Training XGBoost...")
+        self.models['xgb'] = self.train_xgboost(X_train, y_train)
+        results['xgb'] = self.evaluate_model(self.models['xgb'], X_val, y_val, 'xgb')
+        print(f"  XGB: Acc={results['xgb']['accuracy']:.4f}, Sharpe={results['xgb']['sharpe']:.4f}")
+
+        # Set ensemble weights based on Sharpe
+        sharpe_scores = {k: max(v['sharpe'], 0.01) for k, v in results.items()}
+        total = sum(sharpe_scores.values())
+        self.model_weights = {k: v/total for k, v in sharpe_scores.items()}
+
+        # Evaluate ensemble
+        ensemble_preds = self.predict_ensemble(X_val, method='weighted')
+        ensemble_acc = accuracy_score(y_val, ensemble_preds)
+
+        # Ensemble Sharpe
+        ensemble_returns = pd.Series(0, index=y_val.index)
+        for i in range(len(y_val)):
+            if ensemble_preds[i] == 1 and y_val.iloc[i] == 1:
+                ensemble_returns.iloc[i] = 1
+            elif ensemble_preds[i] == -1 and y_val.iloc[i] == -1:
+                ensemble_returns.iloc[i] = 1
+            elif ensemble_preds[i] == 1 and y_val.iloc[i] == -1:
+                ensemble_returns.iloc[i] = -1
+            elif ensemble_preds[i] == -1 and y_val.iloc[i] == 1:
+                ensemble_returns.iloc[i] = -1
+
+        ensemble_sharpe = ensemble_returns.mean() / ensemble_returns.std() * np.sqrt(252 * 24 * 60 / 5) if ensemble_returns.std() > 0 else 0
+
+        results['ensemble'] = {
+            'accuracy': ensemble_acc,
+            'sharpe': ensemble_sharpe,
+            'weights': self.model_weights
+        }
+        print(f"  Ensemble: Acc={ensemble_acc:.4f}, Sharpe={ensemble_sharpe:.4f}")
+        print(f"  Weights: {self.model_weights}")
+
+        # Select best model by Sharpe
+        best_model = max(results, key=lambda k: results[k]['sharpe'])
+        self.best_model_name = best_model
+        self.best_sharpe = results[best_model]['sharpe']
+
+        print(f"\nBest model: {best_model} (Sharpe={self.best_sharpe:.4f})")
+
+        return results
+
+    def save(self, path: str = MODEL_PATH):
+        """Save the predictor to disk."""
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        data = {
+            'models': self.models,
+            'best_model_name': self.best_model_name,
+            'best_sharpe': self.best_sharpe,
+            'model_weights': getattr(self, 'model_weights', {}),
+            'feature_names': self.feature_names
+        }
+        joblib.dump(data, path)
+        print(f"Model saved to {path}")
+
+    @classmethod
+    def load(cls, path: str = MODEL_PATH) -> 'DirectionPredictor':
+        """Load predictor from disk."""
+        data = joblib.load(path)
+        predictor = cls()
+        predictor.models = data['models']
+        predictor.best_model_name = data['best_model_name']
+        predictor.best_sharpe = data['best_sharpe']
+        predictor.model_weights = data.get('model_weights', {})
+        predictor.feature_names = data.get('feature_names')
+        return predictor
+
+    def predict_live(self, df: pd.DataFrame, order_book_imbalance: float = 0.0) -> Dict[str, Any]:
+        """
+        Make prediction on latest data.
+
+        Returns:
+            Dict with prediction, confidence, and model details
+        """
+        features = build_features(df, order_book_imbalance)
+
+        # Get latest row (most recent complete candle)
+        latest = features.iloc[[-1]]
+
+        # Align features
+        if self.feature_names:
+            missing = set(self.feature_names) - set(latest.columns)
+            if missing:
+                raise ValueError(f"Missing features: {missing}")
+            latest = latest[self.feature_names]
+
+        # Fill any NaN with 0
+        latest = latest.fillna(0)
+
+        # Get predictions from all models
+        probas = self.predict_proba(latest)
+
+        # Ensemble prediction
+        ensemble_pred = self.predict_ensemble(latest, method='weighted')[0]
+
+        # Best model prediction
+        best_pred = None
+        if self.best_model_name in probas:
+            best_pred_idx = np.argmax(probas[self.best_model_name][0])
+            best_pred = best_pred_idx - 1
+
+        # Confidence (max probability)
+        ensemble_probas = {}
+        for name, proba in probas.items():
+            weight = self.model_weights.get(name, 1.0)
+            for i, p in enumerate(proba[0]):
+                cls = i - 1
+                ensemble_probas[cls] = ensemble_probas.get(cls, 0) + p * weight
+
+        confidence = max(ensemble_probas.values()) if ensemble_probas else 0
+        predicted_class = max(ensemble_probas, key=ensemble_probas.get) if ensemble_probas else 0
+
+        direction_map = {-1: 'DOWN', 0: 'FLAT', 1: 'UP'}
+
+        return {
+            'prediction': predicted_class,
+            'direction': direction_map.get(predicted_class, 'UNKNOWN'),
+            'confidence': confidence,
+            'best_model': self.best_model_name,
+            'best_model_pred': best_pred,
+            'best_model_dir': direction_map.get(best_pred, 'UNKNOWN') if best_pred is not None else 'N/A',
+            'all_probabilities': ensemble_probas,
+            'individual_probas': {k: v[0].tolist() for k, v in probas.items()},
+            'timestamp': datetime.now().isoformat()
+        }
+
+
+def run_backtest(klines: List[Dict], order_book_imbalance: float = 0.0) -> Dict[str, Any]:
+    """Run full backtest and return results."""
+    print("Preparing training data...")
+    X, y = prepare_training_data(klines, order_book_imbalance)
+
+    print(f"Data shape: X={X.shape}, y={y.shape}")
+    print(f"Class distribution:\n{y.value_counts().sort_index()}")
+
+    predictor = DirectionPredictor()
+    results = predictor.train_all(X, y)
+    predictor.save()
+
+    # Full period evaluation
+    print("\n--- Full Period Evaluation ---")
+    full_results = {}
+    for name in ['logistic', 'rf', 'xgb', 'ensemble']:
+        if name == 'ensemble':
+            preds = predictor.predict_ensemble(X, method='weighted')
+        elif name in predictor.models:
+            if name == 'xgb':
+                pred_mapped = predictor.models[name].predict(X)
+                preds = pd.Series(pred_mapped).map({0: -1, 1: 0, 2: 1}).values
+            else:
+                preds = predictor.models[name].predict(X)
+        else:
+            continue
+
+        acc = accuracy_score(y, preds)
+        print(f"{name}: Accuracy={acc:.4f}")
+        full_results[name] = {'accuracy': acc}
+
+    return {
+        'validation_results': results,
+        'full_results': full_results,
+        'best_model': predictor.best_model_name,
+        'best_sharpe': predictor.best_sharpe,
+        'n_samples': len(X),
+        'n_features': X.shape[1]
+    }
+
+
+if __name__ == "__main__":
+    print("Fetching 30 days of 1m klines from Binance...")
+    klines = get_klines_last_30_days("1m")
+    print(f"Got {len(klines)} klines")
+
+    print("Fetching order book...")
+    ob = get_order_book(limit=20)
+    imbalance = calculate_order_book_imbalance(ob)
+    print(f"Order book imbalance: {imbalance:.4f}")
+
+    print("\nRunning backtest...")
+    results = run_backtest(klines, imbalance)
+
+    print(f"\n=== BACKTEST SUMMARY ===")
+    print(f"Best model: {results['best_model']}")
+    print(f"Best Sharpe: {results['best_sharpe']:.4f}")
+    print(f"Samples: {results['n_samples']}")
+    print(f"Features: {results['n_features']}")
