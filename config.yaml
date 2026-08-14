@@ -1,0 +1,103 @@
+# BTC Direction Trader Configuration
+# All parameters for the paper trading system
+
+# Binance Feed Settings
+binance:
+  symbol: "BTCUSDT"
+  klines_interval: "1m"
+  klines_limit: 1000
+  order_book_limit: 20
+  lookback_days: 30
+
+# Direction Predictor Settings
+predictor:
+  prediction_horizon_minutes: 5
+  flat_threshold_pct: 0.0005  # ±0.05% for Flat classification
+  lookback_windows: [5, 15, 30, 60, 120]  # minutes for rolling features
+  rsi_periods: [7, 14, 21]
+  macd_fast: 12
+  macd_slow: 26
+  macd_signal: 9
+  bollinger_period: 20
+  bollinger_std_dev: 2.0
+  validation_split: 0.2  # Last 20% for validation
+  model_path: "models/direction_model.pkl"
+
+# Model Hyperparameters
+models:
+  logistic_regression:
+    max_iter: 1000
+    class_weight: "balanced"
+    random_state: 42
+  random_forest:
+    n_estimators: 200
+    max_depth: 15
+    min_samples_split: 10
+    min_samples_leaf: 5
+    class_weight: "balanced"
+    random_state: 42
+    n_jobs: -1
+  xgboost:
+    n_estimators: 200
+    max_depth: 6
+    learning_rate: 0.05
+    subsample: 0.8
+    colsample_bytree: 0.8
+    random_state: 42
+    n_jobs: -1
+    eval_metric: "mlogloss"
+    objective: "multi:softprob"
+    num_class: 3
+
+# Polymarket Settings
+polymarket:
+  gamma_api_base: "https://gamma-api.polymarket.com"
+  clob_api_base: "https://clob.polymarket.com"
+  max_spread_pct: 5.0
+  min_hours_to_expiry: 1.0
+  btc_keywords: ["bitcoin", "btc", "BTC"]
+  exclude_keywords: ["ethereum", "eth", "solana", "sol", "politics", "election", "president", "trump", "biden"]
+
+# Paper Trading Settings
+trading:
+  scan_interval_seconds: 300  # 5 minutes
+  pnl_update_interval_seconds: 3600  # 1 hour
+  min_edge_bps: 50.0
+  base_trade_size: 100.0  # dollars
+  max_trades_per_cycle: 3
+  log_file: "logs/trading_loop.log"
+
+# Strategy Settings
+strategies:
+  edge_only:
+    min_edge_bps: 50.0
+    base_size: 100.0
+  direction_confirmed:
+    min_edge_bps: 50.0
+    base_size: 100.0
+  kelly_quarter:
+    min_edge_bps: 50.0
+    base_bankroll: 10000.0
+    kelly_fraction: 0.25
+  momentum_edge:
+    min_edge_bps: 50.0
+    base_size: 100.0
+    momentum_threshold: 0.001
+  contra_market:
+    min_edge_bps: 200.0
+    base_size: 50.0
+  ensemble_only:
+    min_edge_bps: 0.0
+    base_size: 100.0
+
+# Strategy Comparison
+comparison:
+  file_path: "data/strategy_comparison.json"
+  max_history_entries: 100
+
+# Logging
+logging:
+  level: "INFO"
+  format: "%(asctime)s | %(levelname)-8s | %(message)s"
+  file: "logs/trading_loop.log"
+  console: true

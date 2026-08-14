@@ -9,9 +9,17 @@ from datetime import datetime, timedelta
 from typing import List, Dict, Any, Optional
 import pandas as pd
 
+from config import get_config
 
+
+# Load config
+_config = get_config("binance")
 BASE_URL = "https://api.binance.com/api/v3"
-SYMBOL = "BTCUSDT"
+SYMBOL = _config.get("symbol", "BTCUSDT")
+DEFAULT_INTERVAL = _config.get("klines_interval", "1m")
+DEFAULT_LIMIT = _config.get("klines_limit", 1000)
+ORDER_BOOK_LIMIT = _config.get("order_book_limit", 20)
+LOOKBACK_DAYS = _config.get("lookback_days", 30)
 
 
 def get_current_price() -> float:
@@ -30,8 +38,8 @@ def get_current_price() -> float:
 
 
 def get_klines(
-    interval: str = "1m",
-    limit: int = 1000,
+    interval: str = DEFAULT_INTERVAL,
+    limit: int = DEFAULT_LIMIT,
     start_time: Optional[int] = None,
     end_time: Optional[int] = None
 ) -> List[Dict[str, Any]]:
@@ -80,7 +88,7 @@ def get_klines(
     return klines
 
 
-def get_klines_last_30_days(interval: str = "1m") -> List[Dict[str, Any]]:
+def get_klines_last_30_days(interval: str = DEFAULT_INTERVAL) -> List[Dict[str, Any]]:
     """
     Get 1m klines for the last 30 days by paginating through the API.
     Binance limits to 1000 klines per request, so we need multiple calls.
@@ -93,7 +101,7 @@ def get_klines_last_30_days(interval: str = "1m") -> List[Dict[str, Any]]:
     """
     all_klines = []
     end_time = int(time.time() * 1000)
-    start_time = end_time - (30 * 24 * 60 * 60 * 1000)  # 30 days ago
+    start_time = end_time - (LOOKBACK_DAYS * 24 * 60 * 60 * 1000)
 
     while start_time < end_time:
         klines = get_klines(
@@ -117,7 +125,7 @@ def get_klines_last_30_days(interval: str = "1m") -> List[Dict[str, Any]]:
     return all_klines
 
 
-def get_order_book(limit: int = 20) -> Dict[str, Any]:
+def get_order_book(limit: int = ORDER_BOOK_LIMIT) -> Dict[str, Any]:
     """
     Get order book depth from Binance.
 
@@ -159,7 +167,7 @@ def calculate_order_book_imbalance(order_book: Dict[str, Any]) -> float:
     return (bid_volume - ask_volume) / (bid_volume + ask_volume)
 
 
-def get_klines_as_dataframe(interval: str = "1m", limit: int = 1000) -> pd.DataFrame:
+def get_klines_as_dataframe(interval: str = DEFAULT_INTERVAL, limit: int = DEFAULT_LIMIT) -> pd.DataFrame:
     """
     Get klines as a pandas DataFrame with proper datetime index.
 
