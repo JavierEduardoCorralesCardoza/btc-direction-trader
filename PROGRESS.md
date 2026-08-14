@@ -2,7 +2,7 @@
 
 ## Completed
 
-### PRIORITY 1: Binance Feed (`src/binance_feed.py`) ����
+### PRIORITY 1: Binance Feed (`src/binance_feed.py`) ���
 - `get_current_price()` - fetches real-time BTCUSDT price from Binance REST API
 - `get_klines()` - fetches 1m klines with pagination support
 - `get_klines_last_30_days()` - paginates through 30 days of 1m data
@@ -11,7 +11,7 @@
 - `get_klines_as_dataframe()` - returns pandas DataFrame with proper datetime index
 - All tests pass using real API calls (no mocks)
 
-### PRIORITY 2: Direction Predictor (`src/direction_predictor.py`) ����
+### PRIORITY 2: Direction Predictor (`src/direction_predictor.py`) ���
 - Features from 1m klines: RSI (7,14,21), MACD, Bollinger Bands, order book imbalance, volume delta, VWAP deviation, volume ratios, volatility, price position, momentum
 - Models: Logistic Regression, Random Forest, XGBoost, Ensemble (weighted by Sharpe)
 - Target: 5-minute direction (Up/Down/Flat with ±0.05% threshold)
@@ -20,7 +20,7 @@
 - Best model: Logistic Regression (Sharpe=7.94)
 - Saved to `models/direction_model.pkl`
 
-### PRIORITY 3: Polymarket Paper Trader (`src/polymarket_trader.py`) ����
+### PRIORITY 3: Polymarket Paper Trader (`src/polymarket_trader.py`) ���
 - Gamma API: markets, events, filtering for BTC markets
 - CLOB API: order book fetching, mid price, spread calculation
 - Market parsing with spread, token IDs, expiry filtering
@@ -29,7 +29,7 @@
 - PnL tracking and summary
 - All tests pass using real API calls (no mocks)
 
-### PRIORITY 4: Strategies (`src/strategies.py`) ����
+### PRIORITY 4: Strategies (`src/strategies.py`) ���
 - 6 strategies implemented:
   1. EdgeOnly: bet when edge > 50 bps
   2. DirectionConfirmed: edge > 50 bps + predictor confirms direction
@@ -42,7 +42,7 @@
 - Strategy comparison report generation saved to `data/strategy_comparison.json`
 - 22 tests pass
 
-### PRIORITY 5: Trading Loop (`scripts/trading_loop.py`) ����
+### PRIORITY 5: Trading Loop (`scripts/trading_loop.py`) ���
 - Runs every 5 minutes (configurable)
 - Fetches current BTC price from Binance
 - Gets direction prediction from trained model
@@ -57,3 +57,7 @@
 
 The system is now fully functional for paper trading BTC direction prediction on Polymarket.
 Run with: `python3 scripts/trading_loop.py`
+
+### Additional: requirements.txt
+- Created `requirements.txt` documenting all dependencies
+- All 58 tests pass with documented dependencies
