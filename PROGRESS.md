@@ -228,3 +228,11 @@ Run with: `python3 scripts/trading_loop.py`
 - Updated `evaluate_model` and `run_backtest` to handle binary XGBoost predictions
 - All 58 tests pass with real API calls (no mocks)
 - mypy and ruff checks pass cleanly
+
+### Enhancement: Added --config CLI argument to trading loop (2026-08-15)
+- Added `--config` argument to `scripts/trading_loop.py` to specify custom config file path
+- Default remains `config.yaml` for backward compatibility
+- Config loaded before CLI arg processing so CLI args override config file values
+- Refactored logging setup to only configure in `main()` after config is loaded
+- All 58 tests pass with real API calls (no mocks)
+- mypy and ruff checks pass cleanly

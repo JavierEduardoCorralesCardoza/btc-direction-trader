@@ -22,7 +22,7 @@ from binance_feed import (
     get_klines_as_dataframe,
     get_order_book,
 )
-from config import get_config
+from config import get_config, load_config
 from direction_predictor import DirectionPredictor
 from polymarket_trader import (
     Market,
@@ -38,26 +38,16 @@ from strategies import (
     save_strategy_comparison,
 )
 
-# Load configuration
-_trading_config = get_config("trading")
-_logging_config = get_config("logging")
-
-# Configuration defaults from config.yaml
-DEFAULT_SCAN_INTERVAL = _trading_config.get("scan_interval_seconds", 300)  # 5 minutes
-DEFAULT_PNL_UPDATE_INTERVAL = _trading_config.get("pnl_update_interval_seconds", 3600)  # 1 hour
-DEFAULT_MIN_EDGE_BPS = _trading_config.get("min_edge_bps", 50.0)
-DEFAULT_BASE_TRADE_SIZE = _trading_config.get("base_trade_size", 100.0)  # dollars
-DEFAULT_MAX_TRADES_PER_CYCLE = _trading_config.get("max_trades_per_cycle", 3)
-DEFAULT_LOG_FILE = _logging_config.get("file", "logs/trading_loop.log")
+# Configuration defaults (will be overridden by config.yaml after load_config is called)
+DEFAULT_SCAN_INTERVAL = 300  # 5 minutes
+DEFAULT_PNL_UPDATE_INTERVAL = 3600  # 1 hour
+DEFAULT_MIN_EDGE_BPS = 50.0
+DEFAULT_BASE_TRADE_SIZE = 100.0  # dollars
+DEFAULT_MAX_TRADES_PER_CYCLE = 3
+DEFAULT_LOG_FILE = "logs/trading_loop.log"
 
 
-# Setup logging
-os.makedirs(os.path.dirname(DEFAULT_LOG_FILE), exist_ok=True)
-logging.basicConfig(
-    level=getattr(logging, _logging_config.get("level", "INFO")),
-    format=_logging_config.get("format", "%(asctime)s | %(levelname)-8s | %(message)s"),
-    handlers=[logging.FileHandler(DEFAULT_LOG_FILE), logging.StreamHandler()],
-)
+# Logger (configured in main())
 logger = logging.getLogger(__name__)
 
 
@@ -369,6 +359,12 @@ def parse_args() -> argparse.Namespace:
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
+        "--config",
+        type=str,
+        default="config.yaml",
+        help="Path to configuration YAML file",
+    )
+    parser.add_argument(
         "--scan-interval",
         type=int,
         default=DEFAULT_SCAN_INTERVAL,
@@ -407,22 +403,43 @@ def main() -> None:
     """Entry point."""
     args = parse_args()
 
-    # Update log file if specified
+    # Load configuration from specified config file
+    load_config(args.config)
+
+    # Get config values after loading
+    trading_config = get_config("trading")
+    logging_config = get_config("logging")
+
+    scan_interval = trading_config.get("scan_interval_seconds", DEFAULT_SCAN_INTERVAL)
+    pnl_update_interval = trading_config.get("pnl_update_interval_seconds", DEFAULT_PNL_UPDATE_INTERVAL)
+    max_trades_per_cycle = trading_config.get("max_trades_per_cycle", DEFAULT_MAX_TRADES_PER_CYCLE)
+    log_file = logging_config.get("file", DEFAULT_LOG_FILE)
+    log_level = logging_config.get("level", "INFO")
+
+    # Override with CLI args if provided (they have priority over config file)
+    if args.scan_interval != DEFAULT_SCAN_INTERVAL:
+        scan_interval = args.scan_interval
+    if args.pnl_update_interval != DEFAULT_PNL_UPDATE_INTERVAL:
+        pnl_update_interval = args.pnl_update_interval
+    if args.max_trades_per_cycle != DEFAULT_MAX_TRADES_PER_CYCLE:
+        max_trades_per_cycle = args.max_trades_per_cycle
     if args.log_file != DEFAULT_LOG_FILE:
-        # Reconfigure logging
-        for handler in logging.root.handlers[:]:
-            logging.root.removeHandler(handler)
-        os.makedirs(os.path.dirname(args.log_file), exist_ok=True)
-        logging.basicConfig(
-            level=getattr(logging, args.log_level),
-            format="%(asctime)s | %(levelname)-8s | %(message)s",
-            handlers=[logging.FileHandler(args.log_file), logging.StreamHandler()],
-        )
+        log_file = args.log_file
+    if args.log_level != "INFO":
+        log_level = args.log_level
+
+    # Setup logging
+    os.makedirs(os.path.dirname(log_file), exist_ok=True)
+    logging.basicConfig(
+        level=getattr(logging, log_level),
+        format=logging_config.get("format", "%(asctime)s | %(levelname)-8s | %(message)s"),
+        handlers=[logging.FileHandler(log_file), logging.StreamHandler()],
+    )
 
     loop = TradingLoop(
-        scan_interval=args.scan_interval,
-        pnl_update_interval=args.pnl_update_interval,
-        max_trades_per_cycle=args.max_trades_per_cycle,
+        scan_interval=scan_interval,
+        pnl_update_interval=pnl_update_interval,
+        max_trades_per_cycle=max_trades_per_cycle,
         dry_run=args.dry_run,
     )
 
