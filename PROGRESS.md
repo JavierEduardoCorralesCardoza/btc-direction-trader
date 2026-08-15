@@ -248,3 +248,13 @@ Run with: `python3 scripts/trading_loop.py`
 - Configuration loading messages now appear in both console and log file
 - All 58 tests pass with real API calls (no mocks)
 - mypy and ruff checks pass cleanly
+
+### Utility: Added view_trades.py script (2026-08-15)
+- New CLI script `scripts/view_trades.py` to view paper trades and PnL summary
+- Reads `data/paper_trades.jsonl` and displays formatted trade table
+- Shows PnL summary with total, realized, unrealized PnL, win rate, volume
+- Strategy breakdown with per-strategy PnL, win rate, and open positions
+- Filtering by strategy name and trade status (OPEN/CLOSED)
+- Configurable display limit and optional sections
+- All linting (ruff) and type checking (mypy) pass
+- Useful for monitoring paper trading performance
