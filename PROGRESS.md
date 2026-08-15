@@ -236,3 +236,8 @@ Run with: `python3 scripts/trading_loop.py`
 - Refactored logging setup to only configure in `main()` after config is loaded
 - All 58 tests pass with real API calls (no mocks)
 - mypy and ruff checks pass cleanly
+
+### Documentation: Updated README.md with config.yaml reference (2026-08-15)
+- Updated Configuration section to reference `config.yaml` instead of hardcoded constants
+- Added example CLI argument usage
+- Removed outdated references to `scripts/trading_loop.py` module constants

@@ -119,12 +119,23 @@ python3 -m pytest tests/ -v
 
 ## Configuration
 
-Key parameters in `scripts/trading_loop.py`:
-- `SCAN_INTERVAL_SECONDS = 300` (5 minutes)
-- `PNL_UPDATE_INTERVAL_SECONDS = 3600` (1 hour)
-- `MIN_EDGE_BPS = 50`
-- `BASE_TRADE_SIZE = 100.0` (USD)
-- `MAX_TRADES_PER_CYCLE = 3`
+All parameters are centralized in `config.yaml`:
+
+```yaml
+trading:
+  scan_interval_seconds: 300        # 5 minutes between market scans
+  pnl_update_interval_seconds: 3600 # 1 hour between PnL updates
+  min_edge_bps: 50.0                # Minimum edge in basis points
+  base_trade_size: 100.0            # Base trade size in USD
+  max_trades_per_cycle: 3           # Max trades per scan cycle
+```
+
+These can be overridden via CLI arguments:
+```bash
+python3 scripts/trading_loop.py --scan-interval 60 --once --dry-run
+```
+
+See `config.yaml` for complete configuration including model hyperparameters, strategy settings, and Polymarket filters.
 
 ## Strategy Comparison
 
