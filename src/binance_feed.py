@@ -162,7 +162,8 @@ def calculate_order_book_imbalance(order_book: dict[str, Any]) -> float:
     if bid_volume + ask_volume == 0:
         return 0.0
 
-    return (bid_volume - ask_volume) / (bid_volume + ask_volume)
+    imbalance = (bid_volume - ask_volume) / (bid_volume + ask_volume)
+    return float(imbalance)
 
 
 def get_klines_as_dataframe(

@@ -145,3 +145,9 @@ Run with: `python3 scripts/trading_loop.py`
   - Added missing trailing newlines
 - All 58 tests pass after fixes
 - `make validate` (format + lint) now passes cleanly
+
+### Type Checking: Fixed mypy errors in config.py and binance_feed.py (2026-08-15)
+- Fixed config.py: Added assert to ensure _config is not None, added type: ignore for no-any-return
+- Fixed binance_feed.py: Explicit float cast for order book imbalance calculation
+- Both files now pass mypy type checking
+- `make type-check` still has errors in other files (to be fixed incrementally)

@@ -176,8 +176,11 @@ def get_config(section: str | None = None) -> dict[str, Any]:
     if _config is None:
         load_config()
 
+    # At this point _config is guaranteed to be loaded (not None)
+    assert _config is not None
+
     if section:
-        return _config.get(section, {})
+        return _config.get(section, {})  # type: ignore[no-any-return]
 
     return _config
 

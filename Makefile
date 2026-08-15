@@ -18,39 +18,39 @@ help:
 
 # Install development dependencies
 install-dev:
-	pip install -e ".[dev]"
+	pip3 install -e ".[dev]"
 
 # Run tests
 test:
-	python -m pytest tests/ -v --tb=short
+	python3 -m pytest tests/ -v --tb=short
 
 # Run linter
 lint:
-	python -m ruff check src/ tests/ scripts/
+	python3 -m ruff check src/ tests/ scripts/
 
 # Run type checker
 type-check:
-	python -m mypy src/ scripts/
+	python3 -m mypy src/ scripts/
 
 # Format code
 format:
-	python -m black src/ tests/ scripts/
+	python3 -m black src/ tests/ scripts/
 
 # Run trading loop (paper trading)
 run:
-	python -m scripts.trading_loop
+	python3 -m scripts.trading_loop
 
 # Run in dry-run mode (simulation only, no trades written)
 run-dry-run:
-	python -m scripts.trading_loop --dry-run
+	python3 -m scripts.trading_loop --dry-run
 
 # Run single cycle and exit (useful for testing/cron)
 run-once:
-	python -m scripts.trading_loop --once
+	python3 -m scripts.trading_loop --once
 
 # Run with custom scan interval (e.g., make run-custom INTERVAL=60)
 run-custom:
-	python -m scripts.trading_loop --scan-interval $(INTERVAL)
+	python3 -m scripts.trading_loop --scan-interval $(INTERVAL)
 
 # Clean cache and build artifacts
 clean:

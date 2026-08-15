@@ -45,11 +45,8 @@ DEFAULT_LOG_FILE = "logs/trading_loop.log"
 os.makedirs(os.path.dirname(DEFAULT_LOG_FILE), exist_ok=True)
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s | %(levelname)-8s | %(message)s',
-    handlers=[
-        logging.FileHandler(DEFAULT_LOG_FILE),
-        logging.StreamHandler()
-    ]
+    format="%(asctime)s | %(levelname)-8s | %(message)s",
+    handlers=[logging.FileHandler(DEFAULT_LOG_FILE), logging.StreamHandler()],
 )
 logger = logging.getLogger(__name__)
 
@@ -57,10 +54,13 @@ logger = logging.getLogger(__name__)
 class TradingLoop:
     """Main trading loop controller."""
 
-    def __init__(self, scan_interval: int = DEFAULT_SCAN_INTERVAL,
-                 pnl_update_interval: int = DEFAULT_PNL_UPDATE_INTERVAL,
-                 max_trades_per_cycle: int = DEFAULT_MAX_TRADES_PER_CYCLE,
-                 dry_run: bool = False):
+    def __init__(
+        self,
+        scan_interval: int = DEFAULT_SCAN_INTERVAL,
+        pnl_update_interval: int = DEFAULT_PNL_UPDATE_INTERVAL,
+        max_trades_per_cycle: int = DEFAULT_MAX_TRADES_PER_CYCLE,
+        dry_run: bool = False,
+    ):
         self.running = False
         self.predictor = None
         self.last_pnl_update = 0
@@ -88,8 +88,10 @@ class TradingLoop:
             model_path = "models/direction_model.pkl"
             if os.path.exists(model_path):
                 self.predictor = DirectionPredictor.load(model_path)
-                logger.info(f"Loaded predictor: best_model={self.predictor.best_model_name}, "
-                          f"best_sharpe={self.predictor.best_sharpe:.4f}")
+                logger.info(
+                    f"Loaded predictor: best_model={self.predictor.best_model_name}, "
+                    f"best_sharpe={self.predictor.best_sharpe:.4f}"
+                )
             else:
                 logger.warning(f"Model not found at {model_path}, will run without predictor")
                 self.predictor = None
@@ -101,11 +103,11 @@ class TradingLoop:
         """Get direction prediction from the model."""
         if not self.predictor:
             return {
-                'prediction': 0,
-                'direction': 'FLAT',
-                'confidence': 0.0,
-                'best_model': 'none',
-                'individual_probas': {}
+                "prediction": 0,
+                "direction": "FLAT",
+                "confidence": 0.0,
+                "best_model": "none",
+                "individual_probas": {},
             }
 
         try:
@@ -122,26 +124,26 @@ class TradingLoop:
         except Exception as e:
             logger.error(f"Prediction failed: {e}")
             return {
-                'prediction': 0,
-                'direction': 'FLAT',
-                'confidence': 0.0,
-                'best_model': 'error',
-                'individual_probas': {}
+                "prediction": 0,
+                "direction": "FLAT",
+                "confidence": 0.0,
+                "best_model": "error",
+                "individual_probas": {},
             }
 
     def scan_and_trade(self, predictor_result: dict[str, Any]) -> list[dict[str, Any]]:
         """Scan markets and place trades based on strategy signals."""
-        predictor_direction = predictor_result.get('prediction', 0)
+        predictor_direction = predictor_result.get("prediction", 0)
 
-        logger.info(f"Scanning markets with predictor direction: {predictor_result.get('direction')} "
-                   f"(confidence: {predictor_result.get('confidence', 0):.2%})")
+        logger.info(
+            f"Scanning markets with predictor direction: {predictor_result.get('direction')} "
+            f"(confidence: {predictor_result.get('confidence', 0):.2%})"
+        )
 
         # Scan for opportunities
         try:
             opportunities = scan_markets(
-                predictor_direction=predictor_direction,
-                max_spread_pct=5.0,
-                min_hours_to_expiry=1.0
+                predictor_direction=predictor_direction, max_spread_pct=5.0, min_hours_to_expiry=1.0
             )
         except Exception as e:
             logger.error(f"Market scan failed: {e}")
@@ -163,9 +165,11 @@ class TradingLoop:
         # Log strategy summary
         for name, signals in signals_by_strategy.items():
             if signals:
-                logger.info(f"  {name}: {len(signals)} signal(s), "
-                          f"total_edge={sum(s.edge_bps for s in signals):.1f}bps, "
-                          f"total_size=${sum(s.size for s in signals):.2f}")
+                logger.info(
+                    f"  {name}: {len(signals)} signal(s), "
+                    f"total_edge={sum(s.edge_bps for s in signals):.1f}bps, "
+                    f"total_size=${sum(s.size for s in signals):.2f}"
+                )
 
         # Collect all valid signals (flatten)
         all_signals = []
@@ -178,49 +182,54 @@ class TradingLoop:
 
         # Sort by edge_bps descending, take top N
         all_signals.sort(key=lambda s: s.edge_bps, reverse=True)
-        selected_signals = all_signals[:self.max_trades_per_cycle]
+        selected_signals = all_signals[: self.max_trades_per_cycle]
 
         # Place paper trades
         placed_trades = []
         for trade_signal in selected_signals:
             # Find the market object
-            market_data = next((o for o in opportunities if o['market_id'] == trade_signal.market_id), None)
+            market_data = next(
+                (o for o in opportunities if o["market_id"] == trade_signal.market_id), None
+            )
             if not market_data:
                 continue
 
             market = Market(
-                id=market_data['market_id'],
-                question=market_data['question'],
+                id=market_data["market_id"],
+                question=market_data["question"],
                 slug="",
-                end_date_iso=market_data['end_date'],
+                end_date_iso=market_data["end_date"],
                 active=True,
                 closed=False,
-                volume=market_data['volume'],
-                spread=abs(market_data['yes_price'] - market_data['no_price']) * 100,
-                yes_price=market_data['yes_price'],
-                no_price=market_data['no_price'],
+                volume=market_data["volume"],
+                spread=abs(market_data["yes_price"] - market_data["no_price"]) * 100,
+                yes_price=market_data["yes_price"],
+                no_price=market_data["no_price"],
                 yes_token_id="",
                 no_token_id="",
                 condition_id="",
-                category=market_data.get('category', ''),
-                tags=[]
+                category=market_data.get("category", ""),
+                tags=[],
             )
 
             if self.dry_run:
-                logger.info(f"[DRY RUN] Would place trade: "
-                          f"{trade_signal.strategy_name} | {trade_signal.side} {trade_signal.market_question[:60]}... | "
-                          f"${trade_signal.size:.2f} @ {trade_signal.price:.4f} | edge={trade_signal.edge_bps:.1f}bps | "
-                          f"reason: {trade_signal.reason}")
+                logger.info(
+                    f"[DRY RUN] Would place trade: "
+                    f"{trade_signal.strategy_name} | {trade_signal.side} {trade_signal.market_question[:60]}... | "
+                    f"${trade_signal.size:.2f} @ {trade_signal.price:.4f} | edge={trade_signal.edge_bps:.1f}bps | "
+                    f"reason: {trade_signal.reason}"
+                )
                 # Create a mock trade for tracking
-                trade = type('obj', (object,), {
-                    'price': trade_signal.price,
-                    'side': trade_signal.side,
-                    'size': trade_signal.size
-                })
-                placed_trades.append({
-                    'trade': trade,
-                    'signal': trade_signal
-                })
+                trade = type(
+                    "obj",
+                    (object,),
+                    {
+                        "price": trade_signal.price,
+                        "side": trade_signal.side,
+                        "size": trade_signal.size,
+                    },
+                )
+                placed_trades.append({"trade": trade, "signal": trade_signal})
                 self.total_trades_placed += 1
             else:
                 try:
@@ -230,17 +239,16 @@ class TradingLoop:
                         size=trade_signal.size,
                         edge_bps=trade_signal.edge_bps,
                         model=trade_signal.strategy_name,
-                        strategy=trade_signal.strategy_name
+                        strategy=trade_signal.strategy_name,
                     )
-                    placed_trades.append({
-                        'trade': trade,
-                        'signal': trade_signal
-                    })
+                    placed_trades.append({"trade": trade, "signal": trade_signal})
                     self.total_trades_placed += 1
-                    logger.info(f"PLACED TRADE #{self.total_trades_placed}: "
-                              f"{trade_signal.strategy_name} | {trade_signal.side} {trade_signal.market_question[:60]}... | "
-                              f"${trade_signal.size:.2f} @ {trade.price:.4f} | edge={trade_signal.edge_bps:.1f}bps | "
-                              f"reason: {trade_signal.reason}")
+                    logger.info(
+                        f"PLACED TRADE #{self.total_trades_placed}: "
+                        f"{trade_signal.strategy_name} | {trade_signal.side} {trade_signal.market_question[:60]}... | "
+                        f"${trade_signal.size:.2f} @ {trade.price:.4f} | edge={trade_signal.edge_bps:.1f}bps | "
+                        f"reason: {trade_signal.reason}"
+                    )
                 except Exception as e:
                     logger.error(f"Failed to place trade: {e}")
 
@@ -252,10 +260,12 @@ class TradingLoop:
         try:
             update_paper_trades_pnl()
             summary = get_pnl_summary()
-            logger.info(f"PnL Update: total=${summary['total_pnl']:.2f} | "
-                       f"open={summary['open_count']} | closed={summary['closed_count']} | "
-                       f"win_rate={summary['win_rate']:.1%} | "
-                       f"total_volume=${summary['total_volume']:.2f}")
+            logger.info(
+                f"PnL Update: total=${summary['total_pnl']:.2f} | "
+                f"open={summary['open_count']} | closed={summary['closed_count']} | "
+                f"win_rate={summary['win_rate']:.1%} | "
+                f"total_volume=${summary['total_volume']:.2f}"
+            )
         except Exception as e:
             logger.error(f"PnL update failed: {e}")
 
@@ -278,9 +288,11 @@ class TradingLoop:
 
         # 2. Get direction prediction
         predictor_result = self.get_prediction()
-        logger.info(f"Prediction: {predictor_result.get('direction')} "
-                   f"(confidence: {predictor_result.get('confidence', 0):.2%}) "
-                   f"[model: {predictor_result.get('best_model')}]")
+        logger.info(
+            f"Prediction: {predictor_result.get('direction')} "
+            f"(confidence: {predictor_result.get('confidence', 0):.2%}) "
+            f"[model: {predictor_result.get('best_model')}]"
+        )
 
         # 3. Scan markets and place trades
         placed_trades = self.scan_and_trade(predictor_result)
@@ -293,21 +305,25 @@ class TradingLoop:
 
         # Log cycle summary
         elapsed = time.time() - cycle_start
-        logger.info(f"CYCLE #{self.cycle_count} COMPLETED in {elapsed:.1f}s | "
-                   f"Trades placed: {len(placed_trades)} | "
-                   f"Total trades: {self.total_trades_placed}")
+        logger.info(
+            f"CYCLE #{self.cycle_count} COMPLETED in {elapsed:.1f}s | "
+            f"Trades placed: {len(placed_trades)} | "
+            f"Total trades: {self.total_trades_placed}"
+        )
 
     def run(self):
         """Main loop."""
         self.running = True
         self.last_pnl_update = time.time()
 
-        logger.info("="*60)
+        logger.info("=" * 60)
         logger.info("BTC DIRECTION TRADER - PAPER TRADING LOOP STARTED")
         mode = "DRY RUN" if self.dry_run else "LIVE"
         logger.info(f"Mode: {mode}")
-        logger.info(f"Scan interval: {self.scan_interval}s | PnL update: {self.pnl_update_interval}s")
-        logger.info("="*60)
+        logger.info(
+            f"Scan interval: {self.scan_interval}s | PnL update: {self.pnl_update_interval}s"
+        )
+        logger.info("=" * 60)
 
         # Run initial PnL update
         self.update_pnl()
@@ -330,48 +346,39 @@ def parse_args():
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(
         description="BTC Direction Trader - Paper Trading Loop",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
         "--scan-interval",
         type=int,
         default=DEFAULT_SCAN_INTERVAL,
-        help="Seconds between market scans (default: 300 = 5 minutes)"
+        help="Seconds between market scans (default: 300 = 5 minutes)",
     )
     parser.add_argument(
         "--pnl-update-interval",
         type=int,
         default=DEFAULT_PNL_UPDATE_INTERVAL,
-        help="Seconds between PnL updates (default: 3600 = 1 hour)"
+        help="Seconds between PnL updates (default: 3600 = 1 hour)",
     )
     parser.add_argument(
         "--max-trades-per-cycle",
         type=int,
         default=DEFAULT_MAX_TRADES_PER_CYCLE,
-        help="Maximum trades to place per scan cycle"
+        help="Maximum trades to place per scan cycle",
     )
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Run without placing actual paper trades (simulation only)"
+        help="Run without placing actual paper trades (simulation only)",
     )
-    parser.add_argument(
-        "--once",
-        action="store_true",
-        help="Run a single cycle and exit"
-    )
-    parser.add_argument(
-        "--log-file",
-        type=str,
-        default=DEFAULT_LOG_FILE,
-        help="Path to log file"
-    )
+    parser.add_argument("--once", action="store_true", help="Run a single cycle and exit")
+    parser.add_argument("--log-file", type=str, default=DEFAULT_LOG_FILE, help="Path to log file")
     parser.add_argument(
         "--log-level",
         type=str,
         default="INFO",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
-        help="Logging level"
+        help="Logging level",
     )
     return parser.parse_args()
 
@@ -388,18 +395,15 @@ def main():
         os.makedirs(os.path.dirname(args.log_file), exist_ok=True)
         logging.basicConfig(
             level=getattr(logging, args.log_level),
-            format='%(asctime)s | %(levelname)-8s | %(message)s',
-            handlers=[
-                logging.FileHandler(args.log_file),
-                logging.StreamHandler()
-            ]
+            format="%(asctime)s | %(levelname)-8s | %(message)s",
+            handlers=[logging.FileHandler(args.log_file), logging.StreamHandler()],
         )
 
     loop = TradingLoop(
         scan_interval=args.scan_interval,
         pnl_update_interval=args.pnl_update_interval,
         max_trades_per_cycle=args.max_trades_per_cycle,
-        dry_run=args.dry_run
+        dry_run=args.dry_run,
     )
 
     if args.once:
