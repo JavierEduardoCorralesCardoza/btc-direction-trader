@@ -119,3 +119,11 @@ Run with: `python3 scripts/trading_loop.py`
 - Added entry point script: `btc-trader` for running trading loop
 - Configured tool settings for black, ruff, mypy, pytest
 - All 58 tests pass
+
+### Added CLI argument parsing to trading loop (2026-08-15)
+- Added argparse support to `scripts/trading_loop.py`
+- New flags: `--help`, `--dry-run`, `--once`, `--scan-interval`, `--pnl-update-interval`, `--max-trades-per-cycle`, `--log-file`, `--log-level`
+- Dry-run mode simulates trades without writing to paper_trades.jsonl
+- Once mode runs a single cycle and exits (useful for testing/cron)
+- Configurable intervals and limits via command line
+- All 58 tests pass

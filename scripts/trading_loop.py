@@ -10,6 +10,7 @@ import os
 import time
 import signal
 import logging
+import argparse
 from datetime import datetime, timedelta
 from typing import Dict, List, Any, Optional
 
@@ -38,22 +39,22 @@ from polymarket_trader import (
 from strategies import run_all_strategies, generate_strategy_report, save_strategy_comparison
 
 
-# Configuration
-SCAN_INTERVAL_SECONDS = 300  # 5 minutes
-PNL_UPDATE_INTERVAL_SECONDS = 3600  # 1 hour
-MIN_EDGE_BPS = 50
-BASE_TRADE_SIZE = 100.0  # dollars
-MAX_TRADES_PER_CYCLE = 3
-LOG_FILE = "logs/trading_loop.log"
+# Configuration defaults
+DEFAULT_SCAN_INTERVAL = 300  # 5 minutes
+DEFAULT_PNL_UPDATE_INTERVAL = 3600  # 1 hour
+DEFAULT_MIN_EDGE_BPS = 50
+DEFAULT_BASE_TRADE_SIZE = 100.0  # dollars
+DEFAULT_MAX_TRADES_PER_CYCLE = 3
+DEFAULT_LOG_FILE = "logs/trading_loop.log"
 
 
 # Setup logging
-os.makedirs(os.path.dirname(LOG_FILE), exist_ok=True)
+os.makedirs(os.path.dirname(DEFAULT_LOG_FILE), exist_ok=True)
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s | %(levelname)-8s | %(message)s',
     handlers=[
-        logging.FileHandler(LOG_FILE),
+        logging.FileHandler(DEFAULT_LOG_FILE),
         logging.StreamHandler()
     ]
 )
@@ -63,12 +64,19 @@ logger = logging.getLogger(__name__)
 class TradingLoop:
     """Main trading loop controller."""
 
-    def __init__(self):
+    def __init__(self, scan_interval: int = DEFAULT_SCAN_INTERVAL,
+                 pnl_update_interval: int = DEFAULT_PNL_UPDATE_INTERVAL,
+                 max_trades_per_cycle: int = DEFAULT_MAX_TRADES_PER_CYCLE,
+                 dry_run: bool = False):
         self.running = False
         self.predictor = None
         self.last_pnl_update = 0
         self.cycle_count = 0
         self.total_trades_placed = 0
+        self.scan_interval = scan_interval
+        self.pnl_update_interval = pnl_update_interval
+        self.max_trades_per_cycle = max_trades_per_cycle
+        self.dry_run = dry_run
 
         # Load predictor
         self.load_predictor()
@@ -177,7 +185,7 @@ class TradingLoop:
 
         # Sort by edge_bps descending, take top N
         all_signals.sort(key=lambda s: s.edge_bps, reverse=True)
-        selected_signals = all_signals[:MAX_TRADES_PER_CYCLE]
+        selected_signals = all_signals[:self.max_trades_per_cycle]
 
         # Place paper trades
         placed_trades = []
@@ -205,26 +213,43 @@ class TradingLoop:
                 tags=[]
             )
 
-            try:
-                trade = place_paper_trade(
-                    market=market,
-                    side=signal.side,
-                    size=signal.size,
-                    edge_bps=signal.edge_bps,
-                    model=signal.strategy_name,
-                    strategy=signal.strategy_name
-                )
+            if self.dry_run:
+                logger.info(f"[DRY RUN] Would place trade: "
+                          f"{signal.strategy_name} | {signal.side} {signal.market_question[:60]}... | "
+                          f"${signal.size:.2f} @ {signal.price:.4f} | edge={signal.edge_bps:.1f}bps | "
+                          f"reason: {signal.reason}")
+                # Create a mock trade for tracking
+                trade = type('obj', (object,), {
+                    'price': signal.price,
+                    'side': signal.side,
+                    'size': signal.size
+                })
                 placed_trades.append({
                     'trade': trade,
                     'signal': signal
                 })
                 self.total_trades_placed += 1
-                logger.info(f"PLACED TRADE #{self.total_trades_placed}: "
-                          f"{signal.strategy_name} | {signal.side} {signal.market_question[:60]}... | "
-                          f"${signal.size:.2f} @ {trade.price:.4f} | edge={signal.edge_bps:.1f}bps | "
-                          f"reason: {signal.reason}")
-            except Exception as e:
-                logger.error(f"Failed to place trade: {e}")
+            else:
+                try:
+                    trade = place_paper_trade(
+                        market=market,
+                        side=signal.side,
+                        size=signal.size,
+                        edge_bps=signal.edge_bps,
+                        model=signal.strategy_name,
+                        strategy=signal.strategy_name
+                    )
+                    placed_trades.append({
+                        'trade': trade,
+                        'signal': signal
+                    })
+                    self.total_trades_placed += 1
+                    logger.info(f"PLACED TRADE #{self.total_trades_placed}: "
+                              f"{signal.strategy_name} | {signal.side} {signal.market_question[:60]}... | "
+                              f"${signal.size:.2f} @ {trade.price:.4f} | edge={signal.edge_bps:.1f}bps | "
+                              f"reason: {signal.reason}")
+                except Exception as e:
+                    logger.error(f"Failed to place trade: {e}")
 
         return placed_trades
 
@@ -269,7 +294,7 @@ class TradingLoop:
 
         # 4. Update PnL if interval elapsed
         now = time.time()
-        if now - self.last_pnl_update >= PNL_UPDATE_INTERVAL_SECONDS:
+        if now - self.last_pnl_update >= self.pnl_update_interval:
             self.update_pnl()
             self.last_pnl_update = now
 
@@ -286,7 +311,9 @@ class TradingLoop:
 
         logger.info("="*60)
         logger.info("BTC DIRECTION TRADER - PAPER TRADING LOOP STARTED")
-        logger.info(f"Scan interval: {SCAN_INTERVAL_SECONDS}s | PnL update: {PNL_UPDATE_INTERVAL_SECONDS}s")
+        mode = "DRY RUN" if self.dry_run else "LIVE"
+        logger.info(f"Mode: {mode}")
+        logger.info(f"Scan interval: {self.scan_interval}s | PnL update: {self.pnl_update_interval}s")
         logger.info("="*60)
 
         # Run initial PnL update
@@ -300,16 +327,92 @@ class TradingLoop:
 
             # Sleep until next cycle
             if self.running:
-                logger.info(f"Sleeping {SCAN_INTERVAL_SECONDS}s until next cycle...")
-                time.sleep(SCAN_INTERVAL_SECONDS)
+                logger.info(f"Sleeping {self.scan_interval}s until next cycle...")
+                time.sleep(self.scan_interval)
 
         logger.info("Trading loop stopped")
 
 
+def parse_args():
+    """Parse command-line arguments."""
+    parser = argparse.ArgumentParser(
+        description="BTC Direction Trader - Paper Trading Loop",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter
+    )
+    parser.add_argument(
+        "--scan-interval",
+        type=int,
+        default=DEFAULT_SCAN_INTERVAL,
+        help="Seconds between market scans (default: 300 = 5 minutes)"
+    )
+    parser.add_argument(
+        "--pnl-update-interval",
+        type=int,
+        default=DEFAULT_PNL_UPDATE_INTERVAL,
+        help="Seconds between PnL updates (default: 3600 = 1 hour)"
+    )
+    parser.add_argument(
+        "--max-trades-per-cycle",
+        type=int,
+        default=DEFAULT_MAX_TRADES_PER_CYCLE,
+        help="Maximum trades to place per scan cycle"
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Run without placing actual paper trades (simulation only)"
+    )
+    parser.add_argument(
+        "--once",
+        action="store_true",
+        help="Run a single cycle and exit"
+    )
+    parser.add_argument(
+        "--log-file",
+        type=str,
+        default=DEFAULT_LOG_FILE,
+        help="Path to log file"
+    )
+    parser.add_argument(
+        "--log-level",
+        type=str,
+        default="INFO",
+        choices=["DEBUG", "INFO", "WARNING", "ERROR"],
+        help="Logging level"
+    )
+    return parser.parse_args()
+
+
 def main():
     """Entry point."""
-    loop = TradingLoop()
-    loop.run()
+    args = parse_args()
+
+    # Update log file if specified
+    if args.log_file != DEFAULT_LOG_FILE:
+        # Reconfigure logging
+        for handler in logging.root.handlers[:]:
+            logging.root.removeHandler(handler)
+        os.makedirs(os.path.dirname(args.log_file), exist_ok=True)
+        logging.basicConfig(
+            level=getattr(logging, args.log_level),
+            format='%(asctime)s | %(levelname)-8s | %(message)s',
+            handlers=[
+                logging.FileHandler(args.log_file),
+                logging.StreamHandler()
+            ]
+        )
+
+    loop = TradingLoop(
+        scan_interval=args.scan_interval,
+        pnl_update_interval=args.pnl_update_interval,
+        max_trades_per_cycle=args.max_trades_per_cycle,
+        dry_run=args.dry_run
+    )
+
+    if args.once:
+        loop.run_cycle()
+    else:
+        loop.run()
 
 
 if __name__ == "__main__":
