@@ -174,4 +174,11 @@ Run with: `python3 scripts/trading_loop.py`
 - Changed to use `predict_proba()` for XGBoost to get proper probability outputs for argmax
 - Fixed two failing tests: `test_train_all_models` and `test_save_and_load_model`
 - All 58 tests pass with real API calls (no mocks)
-- Commit: (pending)
+- Commit: 0d93ae2
+
+### Fix: Update imports and formatting in strategies.py (2026-08-15)
+- Move `Callable` import from `typing` to `collections.abc` (modern Python 3.10+ practice)
+- Fix ruff formatting issues (spacing in f-strings)
+- All 58 tests pass with real API calls (no mocks)
+- mypy and ruff checks pass
+- Commit: cbc067f

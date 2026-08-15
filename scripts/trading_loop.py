@@ -25,12 +25,17 @@ from binance_feed import (
 from direction_predictor import DirectionPredictor
 from polymarket_trader import (
     Market,
+    PaperTrade,
     get_pnl_summary,
     place_paper_trade,
     scan_markets,
     update_paper_trades_pnl,
 )
-from strategies import generate_strategy_report, run_all_strategies, save_strategy_comparison
+from strategies import (
+    generate_strategy_report,
+    run_all_strategies,
+    save_strategy_comparison,
+)
 
 # Configuration defaults
 DEFAULT_SCAN_INTERVAL = 300  # 5 minutes
@@ -62,8 +67,8 @@ class TradingLoop:
         dry_run: bool = False,
     ):
         self.running = False
-        self.predictor = None
-        self.last_pnl_update = 0
+        self.predictor: DirectionPredictor | None = None
+        self.last_pnl_update: float = 0.0
         self.cycle_count = 0
         self.total_trades_placed = 0
         self.scan_interval = scan_interval
@@ -78,16 +83,17 @@ class TradingLoop:
         signal.signal(signal.SIGINT, self._signal_handler)
         signal.signal(signal.SIGTERM, self._signal_handler)
 
-    def _signal_handler(self, signum, frame):
+    def _signal_handler(self, signum: int, frame: Any) -> None:
         logger.info(f"Received signal {signum}, shutting down gracefully...")
         self.running = False
 
-    def load_predictor(self):
+    def load_predictor(self) -> None:
         """Load the trained direction predictor."""
         try:
             model_path = "models/direction_model.pkl"
             if os.path.exists(model_path):
                 self.predictor = DirectionPredictor.load(model_path)
+                assert self.predictor is not None
                 logger.info(
                     f"Loaded predictor: best_model={self.predictor.best_model_name}, "
                     f"best_sharpe={self.predictor.best_sharpe:.4f}"
@@ -213,27 +219,32 @@ class TradingLoop:
             )
 
             if self.dry_run:
+                # Get price from market for logging
+                trade_price = market.yes_price if trade_signal.side == "YES" else market.no_price
                 logger.info(
                     f"[DRY RUN] Would place trade: "
                     f"{trade_signal.strategy_name} | {trade_signal.side} {trade_signal.market_question[:60]}... | "
-                    f"${trade_signal.size:.2f} @ {trade_signal.price:.4f} | edge={trade_signal.edge_bps:.1f}bps | "
+                    f"${trade_signal.size:.2f} @ {trade_price:.4f} | edge={trade_signal.edge_bps:.1f}bps | "
                     f"reason: {trade_signal.reason}"
                 )
                 # Create a mock trade for tracking
-                trade = type(
-                    "obj",
-                    (object,),
-                    {
-                        "price": trade_signal.price,
-                        "side": trade_signal.side,
-                        "size": trade_signal.size,
-                    },
+                mock_trade: PaperTrade = PaperTrade(
+                    timestamp=datetime.now().isoformat(),
+                    market_id=market.id,
+                    market_question=market.question,
+                    side=trade_signal.side,
+                    price=trade_price,
+                    size=trade_signal.size,
+                    edge_bps=trade_signal.edge_bps,
+                    model=trade_signal.strategy_name,
+                    strategy=trade_signal.strategy_name,
+                    status="OPEN",
                 )
-                placed_trades.append({"trade": trade, "signal": trade_signal})
+                placed_trades.append({"trade": mock_trade, "signal": trade_signal})
                 self.total_trades_placed += 1
             else:
                 try:
-                    trade = place_paper_trade(
+                    placed_trade = place_paper_trade(
                         market=market,
                         side=trade_signal.side,
                         size=trade_signal.size,
@@ -241,12 +252,12 @@ class TradingLoop:
                         model=trade_signal.strategy_name,
                         strategy=trade_signal.strategy_name,
                     )
-                    placed_trades.append({"trade": trade, "signal": trade_signal})
+                    placed_trades.append({"trade": placed_trade, "signal": trade_signal})
                     self.total_trades_placed += 1
                     logger.info(
                         f"PLACED TRADE #{self.total_trades_placed}: "
                         f"{trade_signal.strategy_name} | {trade_signal.side} {trade_signal.market_question[:60]}... | "
-                        f"${trade_signal.size:.2f} @ {trade.price:.4f} | edge={trade_signal.edge_bps:.1f}bps | "
+                        f"${trade_signal.size:.2f} @ {placed_trade.price:.4f} | edge={trade_signal.edge_bps:.1f}bps | "
                         f"reason: {trade_signal.reason}"
                     )
                 except Exception as e:
@@ -254,7 +265,7 @@ class TradingLoop:
 
         return placed_trades
 
-    def update_pnl(self):
+    def update_pnl(self) -> None:
         """Update PnL for open positions."""
         logger.info("Updating PnL for open positions...")
         try:
@@ -269,7 +280,7 @@ class TradingLoop:
         except Exception as e:
             logger.error(f"PnL update failed: {e}")
 
-    def run_cycle(self):
+    def run_cycle(self) -> None:
         """Run one trading cycle."""
         self.cycle_count += 1
         cycle_start = time.time()
@@ -311,7 +322,7 @@ class TradingLoop:
             f"Total trades: {self.total_trades_placed}"
         )
 
-    def run(self):
+    def run(self) -> None:
         """Main loop."""
         self.running = True
         self.last_pnl_update = time.time()
@@ -342,7 +353,7 @@ class TradingLoop:
         logger.info("Trading loop stopped")
 
 
-def parse_args():
+def parse_args() -> argparse.Namespace:
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(
         description="BTC Direction Trader - Paper Trading Loop",
@@ -383,7 +394,7 @@ def parse_args():
     return parser.parse_args()
 
 
-def main():
+def main() -> None:
     """Entry point."""
     args = parse_args()
 
