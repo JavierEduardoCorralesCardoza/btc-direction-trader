@@ -160,3 +160,11 @@ Run with: `python3 scripts/trading_loop.py`
 - Added type annotation for trades variable in load_paper_trades
 - polymarket_trader.py now passes mypy type checking
 - Commit: f4c94f2
+
+### Type Checking: Fixed mypy errors in strategies.py (2026-08-15)
+- Added Callable import and StrategyFunc type alias for STRATEGIES dict
+- Added explicit return type annotations: get_momentum_signal -> float, get_ensemble_direction -> int
+- Added type annotations for local variables: all_signals, existing, data, report, directions
+- Added explicit float cast for momentum mean return
+- Added return type annotation (-> None) for save_strategy_comparison
+- strategies.py now passes mypy type checking

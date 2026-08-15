@@ -10,7 +10,7 @@ import os
 import sys
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Callable
 
 import pandas as pd
 
@@ -82,7 +82,8 @@ def get_momentum_signal(df: pd.DataFrame, lookback: int = 3) -> float:
         return 0.0
 
     recent_returns = close_5m.pct_change().tail(lookback)
-    return recent_returns.mean()
+    mean_return: float = float(recent_returns.mean())
+    return mean_return
 
 
 def check_ensemble_agreement(predictor_result: dict[str, Any]) -> bool:
@@ -114,7 +115,7 @@ def get_ensemble_direction(predictor_result: dict[str, Any]) -> int:
     if not individual:
         return 0
 
-    directions = []
+    directions: list[int] = []
     for _model_name, probas in individual.items():
         pred_idx = probas.index(max(probas))
         pred_dir = pred_idx - 1
@@ -125,7 +126,7 @@ def get_ensemble_direction(predictor_result: dict[str, Any]) -> int:
         return 0
 
     if all(d == directions[0] for d in directions):
-        return directions[0]
+        return int(directions[0])
     return 0
 
 
@@ -398,7 +399,12 @@ def strategy_ensemble_only(
 # STRATEGY REGISTRY AND RUNNER
 # ============================================================
 
-STRATEGIES = {
+StrategyFunc = Callable[
+    [dict[str, Any], dict[str, Any]],
+    StrategySignal | None,
+]
+
+STRATEGIES: dict[str, StrategyFunc] = {
     "EdgeOnly": strategy_edge_only,
     "DirectionConfirmed": strategy_direction_confirmed,
     "KellyQuarter": strategy_kelly_quarter,
@@ -417,7 +423,7 @@ def run_all_strategies(
     Returns:
         Dict mapping strategy_name to list of signals
     """
-    all_signals = {name: [] for name in STRATEGIES}
+    all_signals: dict[str, list[StrategySignal]] = {name: [] for name in STRATEGIES}
 
     for opp in opportunities:
         for name, strategy_fn in STRATEGIES.items():
@@ -428,12 +434,12 @@ def run_all_strategies(
     return all_signals
 
 
-def save_strategy_comparison(comparison_data: dict[str, Any]):
+def save_strategy_comparison(comparison_data: dict[str, Any]) -> None:
     """Save strategy comparison results to JSON."""
     os.makedirs(os.path.dirname(STRATEGY_COMPARISON_FILE), exist_ok=True)
 
     # Load existing data
-    existing = {}
+    existing: dict[str, Any] = {}
     if os.path.exists(STRATEGY_COMPARISON_FILE):
         with open(STRATEGY_COMPARISON_FILE) as f:
             existing = json.load(f)
@@ -459,7 +465,8 @@ def load_strategy_comparison() -> dict[str, Any]:
         return {"history": []}
 
     with open(STRATEGY_COMPARISON_FILE) as f:
-        return json.load(f)
+        data: dict[str, Any] = json.load(f)
+        return data
 
 
 def generate_strategy_report(
@@ -468,7 +475,7 @@ def generate_strategy_report(
     predictor_result: dict[str, Any],
 ) -> dict[str, Any]:
     """Generate comparison report for current scan."""
-    report = {
+    report: dict[str, Any] = {
         "timestamp": datetime.now().isoformat(),
         "predictor": {
             "direction": predictor_result.get("direction"),
