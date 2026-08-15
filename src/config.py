@@ -3,6 +3,7 @@ Configuration loader for BTC Direction Trader.
 Loads settings from config.yaml with fallback to defaults.
 """
 
+import logging
 import os
 from typing import Any
 
@@ -10,6 +11,8 @@ import yaml
 
 _config: dict[str, Any] | None = None
 _config_path: str | None = None
+
+logger = logging.getLogger(__name__)
 
 
 def load_config(config_path: str = "config.yaml") -> dict[str, Any]:
@@ -134,7 +137,7 @@ def load_config(config_path: str = "config.yaml") -> dict[str, Any]:
     }
 
     if not os.path.exists(config_path):
-        print(f"Config file not found at {config_path}, using defaults")
+        logger.warning(f"Config file not found at {config_path}, using defaults")
         _config = defaults
         return _config
 
@@ -144,9 +147,9 @@ def load_config(config_path: str = "config.yaml") -> dict[str, Any]:
 
         # Deep merge user config with defaults
         _config = _deep_merge(defaults, user_config or {})
-        print(f"Loaded configuration from {config_path}")
+        logger.info(f"Loaded configuration from {config_path}")
     except Exception as e:
-        print(f"Error loading config: {e}, using defaults")
+        logger.error(f"Error loading config: {e}, using defaults")
         _config = defaults
 
     return _config
