@@ -286,12 +286,12 @@ def prepare_training_data(
 class DirectionPredictor:
     """Ensemble direction predictor with multiple models."""
 
-    def __init__(self):
-        self.models = {}
-        self.scalers = {}
-        self.best_model_name = None
-        self.best_sharpe = -np.inf
-        self.feature_names = None
+    def __init__(self) -> None:
+        self.models: dict[str, Any] = {}
+        self.scalers: dict[str, Any] = {}
+        self.best_model_name: str | None = None
+        self.best_sharpe: float = -np.inf
+        self.feature_names: list[str] | None = None
 
     def train_logistic_regression(self, X: pd.DataFrame, y: pd.Series) -> Pipeline:
         """Train Logistic Regression with scaling."""
@@ -344,8 +344,9 @@ class DirectionPredictor:
 
         if method == "average":
             # Simple average of probabilities
-            avg_proba = np.mean(list(probas.values()), axis=0)
-            return np.argmax(avg_proba, axis=1) - 1  # Map back to -1,0,1
+            avg_proba: np.ndarray = np.mean(list(probas.values()), axis=0)
+            result: np.ndarray = np.argmax(avg_proba, axis=1) - 1  # Map back to -1,0,1
+            return result
 
         elif method == "majority":
             # Majority vote
@@ -356,20 +357,24 @@ class DirectionPredictor:
             from scipy import stats
 
             mode_result = stats.mode(preds, axis=0)
-            return mode_result.mode.flatten()
+            majority_result: np.ndarray = mode_result.mode.flatten()
+            return majority_result
 
         else:  # weighted
             # Weight by model performance (to be set after evaluation)
             weights = getattr(self, "model_weights", dict.fromkeys(probas.keys(), 1.0))
-            weighted_sum = sum(probas[k] * weights.get(k, 1.0) for k in probas)
-            return np.argmax(weighted_sum, axis=1) - 1
+            weighted_sum: np.ndarray = sum(probas[k] * weights.get(k, 1.0) for k in probas)
+            weighted_result: np.ndarray = np.argmax(weighted_sum, axis=1) - 1
+            return weighted_result
 
     def evaluate_model(
-        self, model, X: pd.DataFrame, y: pd.Series, model_name: str
+        self, model: Any, X: pd.DataFrame, y: pd.Series, model_name: str
     ) -> dict[str, float]:
         """Evaluate model and return metrics."""
         if model_name == "xgb":
-            y_pred_mapped = model.predict(X)
+            # XGBoost with multi:softprob: use predict_proba for probabilities
+            y_pred_proba = model.predict_proba(X)
+            y_pred_mapped = np.argmax(y_pred_proba, axis=1)
             y_pred = pd.Series(y_pred_mapped, index=y.index).map({0: -1, 1: 0, 2: 1})
         else:
             y_pred = pd.Series(model.predict(X), index=y.index)
@@ -402,7 +407,7 @@ class DirectionPredictor:
             "std_return": returns.std(),
         }
 
-    def train_all(self, X: pd.DataFrame, y: pd.Series) -> dict[str, dict]:
+    def train_all(self, X: pd.DataFrame, y: pd.Series) -> dict[str, dict[str, Any]]:
         """Train all models and evaluate."""
         print(f"Training on {len(X)} samples with {X.shape[1]} features...")
         self.feature_names = list(X.columns)
@@ -412,7 +417,7 @@ class DirectionPredictor:
         X_train, X_val = X.iloc[:split_idx], X.iloc[split_idx:]
         y_train, y_val = y.iloc[:split_idx], y.iloc[split_idx:]
 
-        results = {}
+        results: dict[str, dict[str, Any]] = {}
 
         # Logistic Regression
         print("Training Logistic Regression...")
@@ -435,7 +440,7 @@ class DirectionPredictor:
         print(f"  XGB: Acc={results['xgb']['accuracy']:.4f}, Sharpe={results['xgb']['sharpe']:.4f}")
 
         # Set ensemble weights based on Sharpe
-        sharpe_scores = {k: max(v["sharpe"], 0.01) for k, v in results.items()}
+        sharpe_scores: dict[str, float] = {k: max(v["sharpe"], 0.01) for k, v in results.items()}
         total = sum(sharpe_scores.values())
         self.model_weights = {k: v / total for k, v in sharpe_scores.items()}
 
@@ -478,10 +483,10 @@ class DirectionPredictor:
 
         return results
 
-    def save(self, path: str = MODEL_PATH):
+    def save(self, path: str = MODEL_PATH) -> None:
         """Save the predictor to disk."""
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        data = {
+        data: dict[str, Any] = {
             "models": self.models,
             "best_model_name": self.best_model_name,
             "best_sharpe": self.best_sharpe,
@@ -535,17 +540,23 @@ class DirectionPredictor:
             best_pred = best_pred_idx - 1
 
         # Confidence (max probability)
-        ensemble_probas = {}
+        ensemble_probas: dict[int, float] = {}
         for name, proba in probas.items():
             weight = self.model_weights.get(name, 1.0)
             for i, p in enumerate(proba[0]):
                 cls = i - 1
-                ensemble_probas[cls] = ensemble_probas.get(cls, 0) + p * weight
+                ensemble_probas[cls] = ensemble_probas.get(cls, 0.0) + p * weight
 
-        confidence = max(ensemble_probas.values()) if ensemble_probas else 0
-        predicted_class = max(ensemble_probas, key=ensemble_probas.get) if ensemble_probas else 0
+        confidence = max(ensemble_probas.values()) if ensemble_probas else 0.0
+        predicted_class = int(
+            max(ensemble_probas, key=lambda k: ensemble_probas[k]) if ensemble_probas else 0
+        )
 
         direction_map = {-1: "DOWN", 0: "FLAT", 1: "UP"}
+
+        best_model_dir = "N/A"
+        if best_pred is not None:
+            best_model_dir = direction_map.get(int(best_pred), "UNKNOWN")
 
         return {
             "prediction": predicted_class,
@@ -553,9 +564,7 @@ class DirectionPredictor:
             "confidence": confidence,
             "best_model": self.best_model_name,
             "best_model_pred": best_pred,
-            "best_model_dir": (
-                direction_map.get(best_pred, "UNKNOWN") if best_pred is not None else "N/A"
-            ),
+            "best_model_dir": best_model_dir,
             "all_probabilities": ensemble_probas,
             "individual_probas": {k: v[0].tolist() for k, v in probas.items()},
             "timestamp": datetime.now().isoformat(),

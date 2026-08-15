@@ -168,3 +168,10 @@ Run with: `python3 scripts/trading_loop.py`
 - Added explicit float cast for momentum mean return
 - Added return type annotation (-> None) for save_strategy_comparison
 - strategies.py now passes mypy type checking
+
+### Fix: XGBoost evaluate_model uses predict_proba instead of predict (2026-08-15)
+- Fixed bug in `evaluate_model` where XGBoost's `predict()` returns class labels (1D), not probabilities (2D)
+- Changed to use `predict_proba()` for XGBoost to get proper probability outputs for argmax
+- Fixed two failing tests: `test_train_all_models` and `test_save_and_load_model`
+- All 58 tests pass with real API calls (no mocks)
+- Commit: (pending)
