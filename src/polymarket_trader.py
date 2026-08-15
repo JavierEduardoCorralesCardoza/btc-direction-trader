@@ -11,6 +11,7 @@ from datetime import datetime
 from typing import Any
 
 import requests
+from requests import Response
 
 # API Endpoints
 GAMMA_API = "https://gamma-api.polymarket.com"
@@ -87,24 +88,24 @@ def fetch_gamma_markets(
         List of market dictionaries
     """
     url = f"{GAMMA_API}/markets"
-    params = {
-        "limit": limit,
+    params: dict[str, str] = {
+        "limit": str(limit),
         "closed": str(closed).lower(),
         "active": str(active).lower(),
     }
 
-    response = requests.get(url, params=params, timeout=15)
+    response: Response = requests.get(url, params=params, timeout=15)
     response.raise_for_status()
-    return response.json()
+    return response.json()  # type: ignore[no-any-return]
 
 
 def fetch_gamma_events(limit: int = 100) -> list[dict[str, Any]]:
     """Fetch events from Gamma API."""
     url = f"{GAMMA_API}/events"
-    params = {"limit": limit}
-    response = requests.get(url, params=params, timeout=15)
+    params: dict[str, str] = {"limit": str(limit)}
+    response: Response = requests.get(url, params=params, timeout=15)
     response.raise_for_status()
-    return response.json()
+    return response.json()  # type: ignore[no-any-return]
 
 
 def is_btc_market(market: dict[str, Any]) -> bool:
@@ -367,7 +368,7 @@ def get_market_edge(market: Market, predictor_direction: int) -> dict[str, Any]:
     return {"favored_side": None, "edge_bps": 0, "has_edge": False}
 
 
-def save_paper_trade(trade: PaperTrade):
+def save_paper_trade(trade: PaperTrade) -> None:
     """Append paper trade to JSONL file."""
     os.makedirs(os.path.dirname(PAPER_TRADES_FILE), exist_ok=True)
 
@@ -377,7 +378,7 @@ def save_paper_trade(trade: PaperTrade):
 
 def load_paper_trades() -> list[PaperTrade]:
     """Load all paper trades from JSONL file."""
-    trades = []
+    trades: list[PaperTrade] = []
     if not os.path.exists(PAPER_TRADES_FILE):
         return trades
 
@@ -391,7 +392,7 @@ def load_paper_trades() -> list[PaperTrade]:
     return trades
 
 
-def update_paper_trades_pnl():
+def update_paper_trades_pnl() -> None:
     """
     Update PnL for open paper trades by checking market resolution.
     This would be called periodically (e.g., hourly).
