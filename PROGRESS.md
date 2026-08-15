@@ -151,3 +151,12 @@ Run with: `python3 scripts/trading_loop.py`
 - Fixed binance_feed.py: Explicit float cast for order book imbalance calculation
 - Both files now pass mypy type checking
 - `make type-check` still has errors in other files (to be fixed incrementally)
+
+### Type Checking: Fixed mypy errors in polymarket_trader.py (2026-08-15)
+- Added Response import for type annotations
+- Fixed params dict type to dict[str, str] in fetch_gamma_markets and fetch_gamma_events
+- Added Response type annotation for response variables
+- Added return type annotations (-> None) for save_paper_trade and update_paper_trades_pnl
+- Added type annotation for trades variable in load_paper_trades
+- polymarket_trader.py now passes mypy type checking
+- Commit: f4c94f2
