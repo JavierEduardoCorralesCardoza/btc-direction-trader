@@ -5,39 +5,32 @@ Runs every 5 minutes to scan markets and place paper trades.
 Updates PnL every hour.
 """
 
-import sys
-import os
-import time
-import signal
-import logging
 import argparse
-from datetime import datetime, timedelta
-from typing import Dict, List, Any, Optional
+import logging
+import os
+import signal
+import sys
+import time
+from datetime import datetime
+from typing import Any
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from binance_feed import (
+    calculate_order_book_imbalance,
     get_current_price,
     get_klines_as_dataframe,
     get_order_book,
-    calculate_order_book_imbalance
 )
-from direction_predictor import DirectionPredictor, build_features
+from direction_predictor import DirectionPredictor
 from polymarket_trader import (
-    scan_markets,
-    place_paper_trade,
-    update_paper_trades_pnl,
-    get_pnl_summary,
     Market,
-    filter_active_btc_markets,
-    fetch_gamma_markets,
-    fetch_order_book,
-    calculate_mid_price,
-    get_market_edge,
-    parse_market,
+    get_pnl_summary,
+    place_paper_trade,
+    scan_markets,
+    update_paper_trades_pnl,
 )
-from strategies import run_all_strategies, generate_strategy_report, save_strategy_comparison
-
+from strategies import generate_strategy_report, run_all_strategies, save_strategy_comparison
 
 # Configuration defaults
 DEFAULT_SCAN_INTERVAL = 300  # 5 minutes
@@ -104,7 +97,7 @@ class TradingLoop:
             logger.error(f"Failed to load predictor: {e}")
             self.predictor = None
 
-    def get_prediction(self) -> Dict[str, Any]:
+    def get_prediction(self) -> dict[str, Any]:
         """Get direction prediction from the model."""
         if not self.predictor:
             return {
@@ -136,7 +129,7 @@ class TradingLoop:
                 'individual_probas': {}
             }
 
-    def scan_and_trade(self, predictor_result: Dict[str, Any]) -> List[Dict[str, Any]]:
+    def scan_and_trade(self, predictor_result: dict[str, Any]) -> list[dict[str, Any]]:
         """Scan markets and place trades based on strategy signals."""
         predictor_direction = predictor_result.get('prediction', 0)
 
@@ -189,9 +182,9 @@ class TradingLoop:
 
         # Place paper trades
         placed_trades = []
-        for signal in selected_signals:
+        for trade_signal in selected_signals:
             # Find the market object
-            market_data = next((o for o in opportunities if o['market_id'] == signal.market_id), None)
+            market_data = next((o for o in opportunities if o['market_id'] == trade_signal.market_id), None)
             if not market_data:
                 continue
 
@@ -215,39 +208,39 @@ class TradingLoop:
 
             if self.dry_run:
                 logger.info(f"[DRY RUN] Would place trade: "
-                          f"{signal.strategy_name} | {signal.side} {signal.market_question[:60]}... | "
-                          f"${signal.size:.2f} @ {signal.price:.4f} | edge={signal.edge_bps:.1f}bps | "
-                          f"reason: {signal.reason}")
+                          f"{trade_signal.strategy_name} | {trade_signal.side} {trade_signal.market_question[:60]}... | "
+                          f"${trade_signal.size:.2f} @ {trade_signal.price:.4f} | edge={trade_signal.edge_bps:.1f}bps | "
+                          f"reason: {trade_signal.reason}")
                 # Create a mock trade for tracking
                 trade = type('obj', (object,), {
-                    'price': signal.price,
-                    'side': signal.side,
-                    'size': signal.size
+                    'price': trade_signal.price,
+                    'side': trade_signal.side,
+                    'size': trade_signal.size
                 })
                 placed_trades.append({
                     'trade': trade,
-                    'signal': signal
+                    'signal': trade_signal
                 })
                 self.total_trades_placed += 1
             else:
                 try:
                     trade = place_paper_trade(
                         market=market,
-                        side=signal.side,
-                        size=signal.size,
-                        edge_bps=signal.edge_bps,
-                        model=signal.strategy_name,
-                        strategy=signal.strategy_name
+                        side=trade_signal.side,
+                        size=trade_signal.size,
+                        edge_bps=trade_signal.edge_bps,
+                        model=trade_signal.strategy_name,
+                        strategy=trade_signal.strategy_name
                     )
                     placed_trades.append({
                         'trade': trade,
-                        'signal': signal
+                        'signal': trade_signal
                     })
                     self.total_trades_placed += 1
                     logger.info(f"PLACED TRADE #{self.total_trades_placed}: "
-                              f"{signal.strategy_name} | {signal.side} {signal.market_question[:60]}... | "
-                              f"${signal.size:.2f} @ {trade.price:.4f} | edge={signal.edge_bps:.1f}bps | "
-                              f"reason: {signal.reason}")
+                              f"{trade_signal.strategy_name} | {trade_signal.side} {trade_signal.market_question[:60]}... | "
+                              f"${trade_signal.size:.2f} @ {trade.price:.4f} | edge={trade_signal.edge_bps:.1f}bps | "
+                              f"reason: {trade_signal.reason}")
                 except Exception as e:
                     logger.error(f"Failed to place trade: {e}")
 

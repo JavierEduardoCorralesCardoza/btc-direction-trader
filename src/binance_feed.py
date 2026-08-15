@@ -3,18 +3,19 @@ Binance public API feed for BTCUSDT data.
 No API key required - uses public endpoints only.
 """
 
-import sys
 import os
+import sys
+
 sys.path.insert(0, os.path.dirname(__file__))
 
-import requests
 import time
-from datetime import datetime, timedelta
-from typing import List, Dict, Any, Optional
+from datetime import datetime
+from typing import Any
+
 import pandas as pd
+import requests
 
 from config import get_config
-
 
 # Load config
 _config = get_config("binance")
@@ -44,9 +45,9 @@ def get_current_price() -> float:
 def get_klines(
     interval: str = DEFAULT_INTERVAL,
     limit: int = DEFAULT_LIMIT,
-    start_time: Optional[int] = None,
-    end_time: Optional[int] = None
-) -> List[Dict[str, Any]]:
+    start_time: int | None = None,
+    end_time: int | None = None,
+) -> list[dict[str, Any]]:
     """
     Get kline/candlestick data from Binance.
 
@@ -60,11 +61,7 @@ def get_klines(
         List of kline dictionaries
     """
     url = f"{BASE_URL}/klines"
-    params = {
-        "symbol": SYMBOL,
-        "interval": interval,
-        "limit": limit
-    }
+    params = {"symbol": SYMBOL, "interval": interval, "limit": limit}
     if start_time:
         params["startTime"] = start_time
     if end_time:
@@ -76,23 +73,25 @@ def get_klines(
 
     klines = []
     for k in data:
-        klines.append({
-            "open_time": k[0],
-            "open": float(k[1]),
-            "high": float(k[2]),
-            "low": float(k[3]),
-            "close": float(k[4]),
-            "volume": float(k[5]),
-            "close_time": k[6],
-            "quote_volume": float(k[7]),
-            "trades": k[8],
-            "taker_buy_volume": float(k[9]),
-            "taker_buy_quote_volume": float(k[10]),
-        })
+        klines.append(
+            {
+                "open_time": k[0],
+                "open": float(k[1]),
+                "high": float(k[2]),
+                "low": float(k[3]),
+                "close": float(k[4]),
+                "volume": float(k[5]),
+                "close_time": k[6],
+                "quote_volume": float(k[7]),
+                "trades": k[8],
+                "taker_buy_volume": float(k[9]),
+                "taker_buy_quote_volume": float(k[10]),
+            }
+        )
     return klines
 
 
-def get_klines_last_30_days(interval: str = DEFAULT_INTERVAL) -> List[Dict[str, Any]]:
+def get_klines_last_30_days(interval: str = DEFAULT_INTERVAL) -> list[dict[str, Any]]:
     """
     Get 1m klines for the last 30 days by paginating through the API.
     Binance limits to 1000 klines per request, so we need multiple calls.
@@ -108,12 +107,7 @@ def get_klines_last_30_days(interval: str = DEFAULT_INTERVAL) -> List[Dict[str, 
     start_time = end_time - (LOOKBACK_DAYS * 24 * 60 * 60 * 1000)
 
     while start_time < end_time:
-        klines = get_klines(
-            interval=interval,
-            limit=1000,
-            start_time=start_time,
-            end_time=end_time
-        )
+        klines = get_klines(interval=interval, limit=1000, start_time=start_time, end_time=end_time)
 
         if not klines:
             break
@@ -129,7 +123,7 @@ def get_klines_last_30_days(interval: str = DEFAULT_INTERVAL) -> List[Dict[str, 
     return all_klines
 
 
-def get_order_book(limit: int = ORDER_BOOK_LIMIT) -> Dict[str, Any]:
+def get_order_book(limit: int = ORDER_BOOK_LIMIT) -> dict[str, Any]:
     """
     Get order book depth from Binance.
 
@@ -148,11 +142,11 @@ def get_order_book(limit: int = ORDER_BOOK_LIMIT) -> Dict[str, Any]:
     return {
         "bids": [[float(price), float(qty)] for price, qty in data["bids"]],
         "asks": [[float(price), float(qty)] for price, qty in data["asks"]],
-        "last_update_id": data["lastUpdateId"]
+        "last_update_id": data["lastUpdateId"],
     }
 
 
-def calculate_order_book_imbalance(order_book: Dict[str, Any]) -> float:
+def calculate_order_book_imbalance(order_book: dict[str, Any]) -> float:
     """
     Calculate order book imbalance: (bid_volume - ask_volume) / (bid_volume + ask_volume)
 
@@ -171,7 +165,9 @@ def calculate_order_book_imbalance(order_book: Dict[str, Any]) -> float:
     return (bid_volume - ask_volume) / (bid_volume + ask_volume)
 
 
-def get_klines_as_dataframe(interval: str = DEFAULT_INTERVAL, limit: int = DEFAULT_LIMIT) -> pd.DataFrame:
+def get_klines_as_dataframe(
+    interval: str = DEFAULT_INTERVAL, limit: int = DEFAULT_LIMIT
+) -> pd.DataFrame:
     """
     Get klines as a pandas DataFrame with proper datetime index.
 
@@ -186,8 +182,19 @@ def get_klines_as_dataframe(interval: str = DEFAULT_INTERVAL, limit: int = DEFAU
     df = pd.DataFrame(klines)
     df["timestamp"] = pd.to_datetime(df["open_time"], unit="ms")
     df.set_index("timestamp", inplace=True)
-    return df[["open", "high", "low", "close", "volume", "quote_volume", "trades",
-               "taker_buy_volume", "taker_buy_quote_volume"]]
+    return df[
+        [
+            "open",
+            "high",
+            "low",
+            "close",
+            "volume",
+            "quote_volume",
+            "trades",
+            "taker_buy_volume",
+            "taker_buy_quote_volume",
+        ]
+    ]
 
 
 if __name__ == "__main__":
@@ -197,13 +204,15 @@ if __name__ == "__main__":
     print(f"Current BTC price: ${price:,.2f}")
 
     klines = get_klines(limit=5)
-    print(f"\nLast 5 klines:")
+    print("\nLast 5 klines:")
     for k in klines:
         dt = datetime.fromtimestamp(k["open_time"] / 1000)
-        print(f"  {dt}: O={k['open']:.2f} H={k['high']:.2f} L={k['low']:.2f} C={k['close']:.2f} V={k['volume']:.4f}")
+        print(
+            f"  {dt}: O={k['open']:.2f} H={k['high']:.2f} L={k['low']:.2f} C={k['close']:.2f} V={k['volume']:.4f}"
+        )
 
     ob = get_order_book(limit=10)
-    print(f"\nOrder book (top 10):")
+    print("\nOrder book (top 10):")
     print(f"  Best bid: {ob['bids'][0][0]:.2f} @ {ob['bids'][0][1]:.4f}")
     print(f"  Best ask: {ob['asks'][0][0]:.2f} @ {ob['asks'][0][1]:.4f}")
     imbalance = calculate_order_book_imbalance(ob)

@@ -133,3 +133,15 @@ Run with: `python3 scripts/trading_loop.py`
 - Targets: install-dev, test, lint, type-check, format, run, run-dry-run, run-once, clean, check, validate
 - Simplifies running tests, linting, type checking, and trading loop commands
 - Follows conventions from pyproject.toml tool configurations
+
+### Code Quality: Fixed all linting issues (2026-08-15)
+- Ran ruff linter and fixed 166 auto-fixable issues
+- Manually fixed 8 remaining issues:
+  - Removed unused imports (timedelta, Optional, pickle, build_features, calculate_mid_price, get_market_edge, parse_market, filter_active_btc_markets, fetch_gamma_markets, fetch_order_book)
+  - Fixed shadowed loop variable `signal` → `trade_signal` in trading_loop.py
+  - Removed unused variables: `y_mapped`, `ensemble_pred`, `outcomes`, `model_name` (2x), `predictor_dir`
+  - Moved import `time` to top of test_polymarket_trader.py
+  - Modernized type hints: `Dict`→`dict`, `List`→`list`, `Tuple`→`tuple`
+  - Added missing trailing newlines
+- All 58 tests pass after fixes
+- `make validate` (format + lint) now passes cleanly

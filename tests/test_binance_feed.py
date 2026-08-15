@@ -2,17 +2,19 @@
 Tests for binance_feed.py using real API calls (no mocks).
 """
 
-import pytest
 import sys
+
+import pytest
+
 sys.path.insert(0, "/workspace/project/src")
 
 from binance_feed import (
+    SYMBOL,
+    calculate_order_book_imbalance,
     get_current_price,
     get_klines,
-    get_order_book,
-    calculate_order_book_imbalance,
     get_klines_as_dataframe,
-    SYMBOL
+    get_order_book,
 )
 
 
@@ -58,7 +60,7 @@ class TestBinanceFeed:
         """Test that klines are returned in chronological order."""
         klines = get_klines(limit=20)
         for i in range(1, len(klines)):
-            assert klines[i]["open_time"] > klines[i-1]["open_time"]
+            assert klines[i]["open_time"] > klines[i - 1]["open_time"]
 
     def test_get_order_book_structure(self):
         """Test order book returns bids and asks."""
@@ -72,11 +74,11 @@ class TestBinanceFeed:
 
         # Bids should be descending (highest first)
         for i in range(1, len(ob["bids"])):
-            assert ob["bids"][i][0] <= ob["bids"][i-1][0]
+            assert ob["bids"][i][0] <= ob["bids"][i - 1][0]
 
         # Asks should be ascending (lowest first)
         for i in range(1, len(ob["asks"])):
-            assert ob["asks"][i][0] >= ob["asks"][i-1][0]
+            assert ob["asks"][i][0] >= ob["asks"][i - 1][0]
 
         # Best bid < best ask (spread)
         assert ob["bids"][0][0] < ob["asks"][0][0]
@@ -93,9 +95,15 @@ class TestBinanceFeed:
         assert isinstance(df, __import__("pandas").DataFrame)
         assert len(df) == 50
         assert list(df.columns) == [
-            "open", "high", "low", "close", "volume",
-            "quote_volume", "trades", "taker_buy_volume",
-            "taker_buy_quote_volume"
+            "open",
+            "high",
+            "low",
+            "close",
+            "volume",
+            "quote_volume",
+            "trades",
+            "taker_buy_volume",
+            "taker_buy_quote_volume",
         ]
         assert df.index.name == "timestamp"
 

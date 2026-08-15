@@ -5,22 +5,23 @@ Implements 6 different strategies to compare performance.
 
 import json
 import os
-from datetime import datetime
-from typing import Dict, List, Any, Optional
-from dataclasses import dataclass, asdict
-
-import pandas as pd
 
 # Import from existing modules
 import sys
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+import pandas as pd
+
 sys.path.insert(0, os.path.dirname(__file__))
-from polymarket_trader import Market, scan_markets, fetch_gamma_markets, filter_active_btc_markets
 from binance_feed import get_klines_as_dataframe
 
 
 @dataclass
 class StrategySignal:
     """Signal from a strategy for a specific market."""
+
     strategy_name: str
     market_id: str
     market_question: str
@@ -29,7 +30,7 @@ class StrategySignal:
     edge_bps: float
     confidence: float
     reason: str
-    metadata: Dict[str, Any]
+    metadata: dict[str, Any]
 
 
 STRATEGY_COMPARISON_FILE = "data/strategy_comparison.json"
@@ -73,9 +74,9 @@ def get_momentum_signal(df: pd.DataFrame, lookback: int = 3) -> float:
     # Resample to 5m if needed (assuming 1m data)
     if len(df) > 100:
         # Already have enough 1m data, compute 5m returns
-        close_5m = df['close'].iloc[::5]  # Every 5th minute
+        close_5m = df["close"].iloc[::5]  # Every 5th minute
     else:
-        close_5m = df['close']
+        close_5m = df["close"]
 
     if len(close_5m) < lookback:
         return 0.0
@@ -84,16 +85,16 @@ def get_momentum_signal(df: pd.DataFrame, lookback: int = 3) -> float:
     return recent_returns.mean()
 
 
-def check_ensemble_agreement(predictor_result: Dict[str, Any]) -> bool:
+def check_ensemble_agreement(predictor_result: dict[str, Any]) -> bool:
     """
     Check if all models agree on direction (non-FLAT).
     """
-    individual = predictor_result.get('individual_probas', {})
+    individual = predictor_result.get("individual_probas", {})
     if not individual:
         return False
 
     directions = []
-    for model_name, probas in individual.items():
+    for _model_name, probas in individual.items():
         # probas is [p_down, p_flat, p_up]
         pred_idx = probas.index(max(probas))
         pred_dir = pred_idx - 1  # Map 0,1,2 to -1,0,1
@@ -107,14 +108,14 @@ def check_ensemble_agreement(predictor_result: Dict[str, Any]) -> bool:
     return all(d == directions[0] for d in directions)
 
 
-def get_ensemble_direction(predictor_result: Dict[str, Any]) -> int:
+def get_ensemble_direction(predictor_result: dict[str, Any]) -> int:
     """Get the agreed direction from ensemble (1=UP, -1=DOWN, 0=FLAT/NO_AGREEMENT)."""
-    individual = predictor_result.get('individual_probas', {})
+    individual = predictor_result.get("individual_probas", {})
     if not individual:
         return 0
 
     directions = []
-    for model_name, probas in individual.items():
+    for _model_name, probas in individual.items():
         pred_idx = probas.index(max(probas))
         pred_dir = pred_idx - 1
         if pred_dir != 0:
@@ -132,92 +133,93 @@ def get_ensemble_direction(predictor_result: Dict[str, Any]) -> int:
 # STRATEGY IMPLEMENTATIONS
 # ============================================================
 
+
 def strategy_edge_only(
-    opportunity: Dict[str, Any],
-    predictor_result: Dict[str, Any],
+    opportunity: dict[str, Any],
+    predictor_result: dict[str, Any],
     min_edge_bps: float = 50.0,
-    base_size: float = 100.0
-) -> Optional[StrategySignal]:
+    base_size: float = 100.0,
+) -> StrategySignal | None:
     """
     Strategy 1: EdgeOnly
     Bet when edge > 50 bps regardless of direction.
     """
-    edge_analysis = opportunity.get('edge_analysis', {})
-    edge_bps = edge_analysis.get('edge_bps', 0)
-    has_edge = edge_analysis.get('has_edge', False)
-    favored_side = edge_analysis.get('favored_side')
+    edge_analysis = opportunity.get("edge_analysis", {})
+    edge_bps = edge_analysis.get("edge_bps", 0)
+    has_edge = edge_analysis.get("has_edge", False)
+    favored_side = edge_analysis.get("favored_side")
 
     if has_edge and edge_bps > min_edge_bps and favored_side:
         return StrategySignal(
             strategy_name="EdgeOnly",
-            market_id=opportunity['market_id'],
-            market_question=opportunity['question'],
+            market_id=opportunity["market_id"],
+            market_question=opportunity["question"],
             side=favored_side,
             size=base_size,
             edge_bps=edge_bps,
             confidence=0.5,  # Neutral confidence
             reason=f"Edge {edge_bps:.1f} bps > {min_edge_bps} bps threshold",
-            metadata={"min_edge_bps": min_edge_bps}
+            metadata={"min_edge_bps": min_edge_bps},
         )
     return None
 
 
 def strategy_direction_confirmed(
-    opportunity: Dict[str, Any],
-    predictor_result: Dict[str, Any],
+    opportunity: dict[str, Any],
+    predictor_result: dict[str, Any],
     min_edge_bps: float = 50.0,
-    base_size: float = 100.0
-) -> Optional[StrategySignal]:
+    base_size: float = 100.0,
+) -> StrategySignal | None:
     """
     Strategy 2: DirectionConfirmed
     Edge > 50 bps AND predictor confirms direction (non-FLAT).
     """
-    edge_analysis = opportunity.get('edge_analysis', {})
-    edge_bps = edge_analysis.get('edge_bps', 0)
-    has_edge = edge_analysis.get('has_edge', False)
-    favored_side = edge_analysis.get('favored_side')
+    edge_analysis = opportunity.get("edge_analysis", {})
+    edge_bps = edge_analysis.get("edge_bps", 0)
+    has_edge = edge_analysis.get("has_edge", False)
+    favored_side = edge_analysis.get("favored_side")
 
-    predictor_dir = predictor_result.get('prediction', 0)
+    predictor_dir = predictor_result.get("prediction", 0)
 
     if has_edge and edge_bps > min_edge_bps and favored_side and predictor_dir != 0:
         # Check if predictor direction matches the market edge direction
         # (edge_analysis already maps predictor direction to favored_side)
         return StrategySignal(
             strategy_name="DirectionConfirmed",
-            market_id=opportunity['market_id'],
-            market_question=opportunity['question'],
+            market_id=opportunity["market_id"],
+            market_question=opportunity["question"],
             side=favored_side,
             size=base_size,
             edge_bps=edge_bps,
-            confidence=predictor_result.get('confidence', 0.5),
+            confidence=predictor_result.get("confidence", 0.5),
             reason=f"Edge {edge_bps:.1f} bps + predictor confirms {predictor_result.get('direction')}",
-            metadata={"min_edge_bps": min_edge_bps, "predictor_direction": predictor_dir}
+            metadata={"min_edge_bps": min_edge_bps, "predictor_direction": predictor_dir},
         )
     return None
 
 
 def strategy_kelly_quarter(
-    opportunity: Dict[str, Any],
-    predictor_result: Dict[str, Any],
+    opportunity: dict[str, Any],
+    predictor_result: dict[str, Any],
     min_edge_bps: float = 50.0,
     base_bankroll: float = 10000.0,
-    kelly_fraction: float = 0.25  # 25% Kelly
-) -> Optional[StrategySignal]:
+    kelly_fraction: float = 0.25,  # 25% Kelly
+) -> StrategySignal | None:
     """
     Strategy 3: KellyQuarter
     Size = 25% of Kelly fraction based on edge.
     """
-    edge_analysis = opportunity.get('edge_analysis', {})
-    edge_bps = edge_analysis.get('edge_bps', 0)
-    has_edge = edge_analysis.get('has_edge', False)
-    favored_side = edge_analysis.get('favored_side')
-    market_price = edge_analysis.get('market_price', 0.5)
+    edge_analysis = opportunity.get("edge_analysis", {})
+    edge_bps = edge_analysis.get("edge_bps", 0)
+    has_edge = edge_analysis.get("has_edge", False)
+    favored_side = edge_analysis.get("favored_side")
+    market_price = edge_analysis.get("market_price", 0.5)
 
     if has_edge and edge_bps > min_edge_bps and favored_side:
         # Estimate win probability from edge
         # If edge_bps = (fair_prob - market_price) * 10000
         # Then fair_prob = market_price + edge_bps/10000
-        fair_prob = edge_analysis.get('fair_prob', 0.55)
+        fair_prob = edge_analysis.get("fair_prob", 0.55)
 
         # For binary market: buy at market_price, win pays 1.0, lose pays 0.0
         # Net odds b = (1 - market_price) / market_price
@@ -225,47 +227,45 @@ def strategy_kelly_quarter(
         # Simplified: f = p - q/b = p - (1-p) * market_price / (1-market_price)
 
         kelly_full = calculate_kelly_fraction(
-            win_prob=fair_prob,
-            win_payout=1.0 - market_price,
-            loss_payout=market_price
+            win_prob=fair_prob, win_payout=1.0 - market_price, loss_payout=market_price
         )
 
         kelly_size = base_bankroll * kelly_full * kelly_fraction
 
         return StrategySignal(
             strategy_name="KellyQuarter",
-            market_id=opportunity['market_id'],
-            market_question=opportunity['question'],
+            market_id=opportunity["market_id"],
+            market_question=opportunity["question"],
             side=favored_side,
             size=max(kelly_size, 1.0),  # Minimum $1
             edge_bps=edge_bps,
-            confidence=predictor_result.get('confidence', 0.5),
+            confidence=predictor_result.get("confidence", 0.5),
             reason=f"Kelly {kelly_fraction*100:.0f}%: full_kelly={kelly_full:.3f}, size=${kelly_size:.2f}",
             metadata={
                 "kelly_fraction": kelly_fraction,
                 "full_kelly": kelly_full,
                 "fair_prob": fair_prob,
-                "market_price": market_price
-            }
+                "market_price": market_price,
+            },
         )
     return None
 
 
 def strategy_momentum_edge(
-    opportunity: Dict[str, Any],
-    predictor_result: Dict[str, Any],
+    opportunity: dict[str, Any],
+    predictor_result: dict[str, Any],
     min_edge_bps: float = 50.0,
     base_size: float = 100.0,
-    momentum_threshold: float = 0.001  # 0.1% per 5m candle
-) -> Optional[StrategySignal]:
+    momentum_threshold: float = 0.001,  # 0.1% per 5m candle
+) -> StrategySignal | None:
     """
     Strategy 4: MomentumEdge
     Edge > 50 bps + momentum in last 3 5m candles.
     """
-    edge_analysis = opportunity.get('edge_analysis', {})
-    edge_bps = edge_analysis.get('edge_bps', 0)
-    has_edge = edge_analysis.get('has_edge', False)
-    favored_side = edge_analysis.get('favored_side')
+    edge_analysis = opportunity.get("edge_analysis", {})
+    edge_bps = edge_analysis.get("edge_bps", 0)
+    has_edge = edge_analysis.get("has_edge", False)
+    favored_side = edge_analysis.get("favored_side")
 
     if not (has_edge and edge_bps > min_edge_bps and favored_side):
         return None
@@ -275,15 +275,17 @@ def strategy_momentum_edge(
         df = get_klines_as_dataframe(interval="1m", limit=20)  # Last 20 minutes
         momentum = get_momentum_signal(df, lookback=3)
 
-        # Check if momentum aligns with favored side
-        predictor_dir = predictor_result.get('prediction', 0)
-
         # For momentum to confirm:
         # - UP market (favored YES on up-market) needs positive momentum
         # - DOWN market needs negative momentum
-        question = opportunity['question'].lower()
-        is_up_market = any(kw in question for kw in ["above", "hit", "reach", "exceed", "surpass", "go up", "rise", "increase"])
-        is_down_market = any(kw in question for kw in ["below", "under", "drop", "fall", "decrease", "go down"])
+        question = opportunity["question"].lower()
+        is_up_market = any(
+            kw in question
+            for kw in ["above", "hit", "reach", "exceed", "surpass", "go up", "rise", "increase"]
+        )
+        is_down_market = any(
+            kw in question for kw in ["below", "under", "drop", "fall", "decrease", "go down"]
+        )
 
         momentum_confirms = False
         if is_up_market and favored_side == "YES":
@@ -298,37 +300,37 @@ def strategy_momentum_edge(
         if momentum_confirms:
             return StrategySignal(
                 strategy_name="MomentumEdge",
-                market_id=opportunity['market_id'],
-                market_question=opportunity['question'],
+                market_id=opportunity["market_id"],
+                market_question=opportunity["question"],
                 side=favored_side,
                 size=base_size,
                 edge_bps=edge_bps,
-                confidence=predictor_result.get('confidence', 0.5),
+                confidence=predictor_result.get("confidence", 0.5),
                 reason=f"Edge {edge_bps:.1f} bps + momentum {momentum:.4f} confirms",
-                metadata={"momentum": momentum, "momentum_threshold": momentum_threshold}
+                metadata={"momentum": momentum, "momentum_threshold": momentum_threshold},
             )
-    except Exception as e:
+    except Exception:
         pass
 
     return None
 
 
 def strategy_contra_market(
-    opportunity: Dict[str, Any],
-    predictor_result: Dict[str, Any],
+    opportunity: dict[str, Any],
+    predictor_result: dict[str, Any],
     min_edge_bps: float = 200.0,
-    base_size: float = 50.0  # Smaller size for contrarian
-) -> Optional[StrategySignal]:
+    base_size: float = 50.0,  # Smaller size for contrarian
+) -> StrategySignal | None:
     """
     Strategy 5: ContraMarket
     Edge > 200 bps AGAINST the market (contrarian).
     This means betting against the current market price when we have strong conviction.
     """
-    edge_analysis = opportunity.get('edge_analysis', {})
-    edge_bps = edge_analysis.get('edge_bps', 0)
-    has_edge = edge_analysis.get('has_edge', False)
-    favored_side = edge_analysis.get('favored_side')
-    market_price = edge_analysis.get('market_price', 0.5)
+    edge_analysis = opportunity.get("edge_analysis", {})
+    edge_bps = edge_analysis.get("edge_bps", 0)
+    has_edge = edge_analysis.get("has_edge", False)
+    favored_side = edge_analysis.get("favored_side")
+    market_price = edge_analysis.get("market_price", 0.5)
 
     # For contra: we need HIGH edge (strong conviction) but we're going against
     # the "market consensus" - i.e., when market_price is extreme but we disagree
@@ -346,32 +348,32 @@ def strategy_contra_market(
         if is_contra:
             return StrategySignal(
                 strategy_name="ContraMarket",
-                market_id=opportunity['market_id'],
-                market_question=opportunity['question'],
+                market_id=opportunity["market_id"],
+                market_question=opportunity["question"],
                 side=favored_side,
                 size=base_size,
                 edge_bps=edge_bps,
-                confidence=predictor_result.get('confidence', 0.5),
+                confidence=predictor_result.get("confidence", 0.5),
                 reason=f"Contra: edge {edge_bps:.1f} bps vs market price {market_price:.2f}",
-                metadata={"market_price": market_price, "is_contra": True}
+                metadata={"market_price": market_price, "is_contra": True},
             )
     return None
 
 
 def strategy_ensemble_only(
-    opportunity: Dict[str, Any],
-    predictor_result: Dict[str, Any],
+    opportunity: dict[str, Any],
+    predictor_result: dict[str, Any],
     min_edge_bps: float = 0.0,  # Any positive edge
-    base_size: float = 100.0
-) -> Optional[StrategySignal]:
+    base_size: float = 100.0,
+) -> StrategySignal | None:
     """
     Strategy 6: EnsembleOnly
     All models agree on direction (non-FLAT) AND edge > 0.
     """
-    edge_analysis = opportunity.get('edge_analysis', {})
-    edge_bps = edge_analysis.get('edge_bps', 0)
-    has_edge = edge_analysis.get('has_edge', False)
-    favored_side = edge_analysis.get('favored_side')
+    edge_analysis = opportunity.get("edge_analysis", {})
+    edge_bps = edge_analysis.get("edge_bps", 0)
+    has_edge = edge_analysis.get("has_edge", False)
+    favored_side = edge_analysis.get("favored_side")
 
     # Check ensemble agreement
     ensemble_agrees = check_ensemble_agreement(predictor_result)
@@ -380,14 +382,14 @@ def strategy_ensemble_only(
     if ensemble_agrees and has_edge and edge_bps > min_edge_bps and favored_side:
         return StrategySignal(
             strategy_name="EnsembleOnly",
-            market_id=opportunity['market_id'],
-            market_question=opportunity['question'],
+            market_id=opportunity["market_id"],
+            market_question=opportunity["question"],
             side=favored_side,
             size=base_size,
             edge_bps=edge_bps,
-            confidence=predictor_result.get('confidence', 0.5),
+            confidence=predictor_result.get("confidence", 0.5),
             reason=f"All models agree on {['DOWN','FLAT','UP'][ensemble_dir+1]}, edge={edge_bps:.1f} bps",
-            metadata={"ensemble_direction": ensemble_dir, "ensemble_agrees": True}
+            metadata={"ensemble_direction": ensemble_dir, "ensemble_agrees": True},
         )
     return None
 
@@ -407,9 +409,8 @@ STRATEGIES = {
 
 
 def run_all_strategies(
-    opportunities: List[Dict[str, Any]],
-    predictor_result: Dict[str, Any]
-) -> Dict[str, List[StrategySignal]]:
+    opportunities: list[dict[str, Any]], predictor_result: dict[str, Any]
+) -> dict[str, list[StrategySignal]]:
     """
     Run all strategies on current opportunities.
 
@@ -427,58 +428,55 @@ def run_all_strategies(
     return all_signals
 
 
-def save_strategy_comparison(comparison_data: Dict[str, Any]):
+def save_strategy_comparison(comparison_data: dict[str, Any]):
     """Save strategy comparison results to JSON."""
     os.makedirs(os.path.dirname(STRATEGY_COMPARISON_FILE), exist_ok=True)
 
     # Load existing data
     existing = {}
     if os.path.exists(STRATEGY_COMPARISON_FILE):
-        with open(STRATEGY_COMPARISON_FILE, 'r') as f:
+        with open(STRATEGY_COMPARISON_FILE) as f:
             existing = json.load(f)
 
     # Append new comparison
     timestamp = datetime.now().isoformat()
-    if 'history' not in existing:
-        existing['history'] = []
+    if "history" not in existing:
+        existing["history"] = []
 
-    existing['history'].append({
-        'timestamp': timestamp,
-        'data': comparison_data
-    })
+    existing["history"].append({"timestamp": timestamp, "data": comparison_data})
 
     # Keep last 100 entries
-    existing['history'] = existing['history'][-100:]
-    existing['last_updated'] = timestamp
+    existing["history"] = existing["history"][-100:]
+    existing["last_updated"] = timestamp
 
-    with open(STRATEGY_COMPARISON_FILE, 'w') as f:
+    with open(STRATEGY_COMPARISON_FILE, "w") as f:
         json.dump(existing, f, indent=2)
 
 
-def load_strategy_comparison() -> Dict[str, Any]:
+def load_strategy_comparison() -> dict[str, Any]:
     """Load strategy comparison history."""
     if not os.path.exists(STRATEGY_COMPARISON_FILE):
         return {"history": []}
 
-    with open(STRATEGY_COMPARISON_FILE, 'r') as f:
+    with open(STRATEGY_COMPARISON_FILE) as f:
         return json.load(f)
 
 
 def generate_strategy_report(
-    signals_by_strategy: Dict[str, List[StrategySignal]],
-    opportunities: List[Dict[str, Any]],
-    predictor_result: Dict[str, Any]
-) -> Dict[str, Any]:
+    signals_by_strategy: dict[str, list[StrategySignal]],
+    opportunities: list[dict[str, Any]],
+    predictor_result: dict[str, Any],
+) -> dict[str, Any]:
     """Generate comparison report for current scan."""
     report = {
         "timestamp": datetime.now().isoformat(),
         "predictor": {
-            "direction": predictor_result.get('direction'),
-            "confidence": predictor_result.get('confidence'),
-            "best_model": predictor_result.get('best_model')
+            "direction": predictor_result.get("direction"),
+            "confidence": predictor_result.get("confidence"),
+            "best_model": predictor_result.get("best_model"),
         },
         "markets_scanned": len(opportunities),
-        "strategies": {}
+        "strategies": {},
     }
 
     for name, signals in signals_by_strategy.items():
@@ -494,10 +492,10 @@ def generate_strategy_report(
                     "side": s.side,
                     "size": s.size,
                     "edge_bps": s.edge_bps,
-                    "reason": s.reason
+                    "reason": s.reason,
                 }
                 for s in signals
-            ]
+            ],
         }
 
     return report

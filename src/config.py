@@ -4,15 +4,15 @@ Loads settings from config.yaml with fallback to defaults.
 """
 
 import os
+from typing import Any
+
 import yaml
-from typing import Any, Dict, Optional
+
+_config: dict[str, Any] | None = None
+_config_path: str | None = None
 
 
-_config: Optional[Dict[str, Any]] = None
-_config_path: Optional[str] = None
-
-
-def load_config(config_path: str = "config.yaml") -> Dict[str, Any]:
+def load_config(config_path: str = "config.yaml") -> dict[str, Any]:
     """
     Load configuration from YAML file.
 
@@ -85,7 +85,17 @@ def load_config(config_path: str = "config.yaml") -> Dict[str, Any]:
             "max_spread_pct": 5.0,
             "min_hours_to_expiry": 1.0,
             "btc_keywords": ["bitcoin", "btc", "BTC"],
-            "exclude_keywords": ["ethereum", "eth", "solana", "sol", "politics", "election", "president", "trump", "biden"],
+            "exclude_keywords": [
+                "ethereum",
+                "eth",
+                "solana",
+                "sol",
+                "politics",
+                "election",
+                "president",
+                "trump",
+                "biden",
+            ],
         },
         "trading": {
             "scan_interval_seconds": 300,
@@ -98,8 +108,16 @@ def load_config(config_path: str = "config.yaml") -> Dict[str, Any]:
         "strategies": {
             "edge_only": {"min_edge_bps": 50.0, "base_size": 100.0},
             "direction_confirmed": {"min_edge_bps": 50.0, "base_size": 100.0},
-            "kelly_quarter": {"min_edge_bps": 50.0, "base_bankroll": 10000.0, "kelly_fraction": 0.25},
-            "momentum_edge": {"min_edge_bps": 50.0, "base_size": 100.0, "momentum_threshold": 0.001},
+            "kelly_quarter": {
+                "min_edge_bps": 50.0,
+                "base_bankroll": 10000.0,
+                "kelly_fraction": 0.25,
+            },
+            "momentum_edge": {
+                "min_edge_bps": 50.0,
+                "base_size": 100.0,
+                "momentum_threshold": 0.001,
+            },
             "contra_market": {"min_edge_bps": 200.0, "base_size": 50.0},
             "ensemble_only": {"min_edge_bps": 0.0, "base_size": 100.0},
         },
@@ -121,7 +139,7 @@ def load_config(config_path: str = "config.yaml") -> Dict[str, Any]:
         return _config
 
     try:
-        with open(config_path, 'r') as f:
+        with open(config_path) as f:
             user_config = yaml.safe_load(f)
 
         # Deep merge user config with defaults
@@ -134,7 +152,7 @@ def load_config(config_path: str = "config.yaml") -> Dict[str, Any]:
     return _config
 
 
-def _deep_merge(base: Dict, override: Dict) -> Dict:
+def _deep_merge(base: dict, override: dict) -> dict:
     """Recursively merge two dictionaries."""
     result = base.copy()
     for key, value in override.items():
@@ -145,7 +163,7 @@ def _deep_merge(base: Dict, override: Dict) -> Dict:
     return result
 
 
-def get_config(section: Optional[str] = None) -> Dict[str, Any]:
+def get_config(section: str | None = None) -> dict[str, Any]:
     """
     Get configuration, optionally for a specific section.
 
@@ -164,7 +182,7 @@ def get_config(section: Optional[str] = None) -> Dict[str, Any]:
     return _config
 
 
-def reload_config(config_path: str = "config.yaml") -> Dict[str, Any]:
+def reload_config(config_path: str = "config.yaml") -> dict[str, Any]:
     """Force reload configuration from file."""
     global _config
     _config = None

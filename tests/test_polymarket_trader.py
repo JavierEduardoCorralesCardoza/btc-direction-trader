@@ -2,27 +2,27 @@
 Tests for polymarket_trader.py using real API calls (no mocks).
 """
 
-import pytest
-import sys
 import os
+import sys
+import time
+
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from polymarket_trader import (
-    fetch_gamma_markets,
-    fetch_gamma_events,
-    is_btc_market,
-    parse_market,
-    filter_active_btc_markets,
-    fetch_order_book,
-    calculate_mid_price,
-    calculate_spread_bps,
-    get_market_edge,
-    scan_markets,
-    get_pnl_summary,
     Market,
     OrderBook,
-    GAMMA_API,
-    CLOB_API
+    calculate_mid_price,
+    calculate_spread_bps,
+    fetch_gamma_events,
+    fetch_gamma_markets,
+    filter_active_btc_markets,
+    get_market_edge,
+    get_pnl_summary,
+    is_btc_market,
+    parse_market,
+    scan_markets,
 )
 
 
@@ -65,7 +65,7 @@ class TestMarketParsing:
             "question": "Will Bitcoin hit $100k in 2024?",
             "slug": "bitcoin-100k-2024",
             "category": "crypto",
-            "tags": ["bitcoin", "crypto"]
+            "tags": ["bitcoin", "crypto"],
         }
         assert is_btc_market(btc_market) is True
 
@@ -75,7 +75,7 @@ class TestMarketParsing:
             "question": "Will BTC price exceed $50k?",
             "slug": "btc-50k",
             "category": "crypto",
-            "tags": []
+            "tags": [],
         }
         assert is_btc_market(btc_market) is True
 
@@ -85,7 +85,7 @@ class TestMarketParsing:
             "question": "Will Ethereum reach $5k?",
             "slug": "eth-5k",
             "category": "crypto",
-            "tags": ["ethereum"]
+            "tags": ["ethereum"],
         }
         assert is_btc_market(eth_market) is True
 
@@ -95,7 +95,7 @@ class TestMarketParsing:
             "question": "Will Trump win 2024?",
             "slug": "trump-2024",
             "category": "politics",
-            "tags": ["election"]
+            "tags": ["election"],
         }
         assert is_btc_market(politics_market) is False
 
@@ -115,7 +115,7 @@ class TestMarketParsing:
             "clobTokenIds": ["token_yes", "token_no"],
             "conditionId": "cond_123",
             "category": "crypto",
-            "tags": ["bitcoin"]
+            "tags": ["bitcoin"],
         }
         market = parse_market(raw)
         assert market is not None
@@ -153,11 +153,11 @@ class TestMarketFiltering:
                 "closed": False,
                 "volume": "1000000",
                 "outcomes": ["Yes", "No"],
-            "outcomePrices": ["0.55", "0.45"],
+                "outcomePrices": ["0.55", "0.45"],
                 "clobTokenIds": ["token_yes", "token_no"],
                 "conditionId": "cond_1",
                 "category": "crypto",
-                "tags": ["bitcoin"]
+                "tags": ["bitcoin"],
             },
             {
                 "id": "2",
@@ -171,7 +171,7 @@ class TestMarketFiltering:
                 "clobTokenIds": ["token_yes", "token_no"],
                 "conditionId": "cond_2",
                 "category": "politics",
-                "tags": ["election"]
+                "tags": ["election"],
             },
             {
                 "id": "3",
@@ -182,19 +182,23 @@ class TestMarketFiltering:
                 "closed": False,
                 "volume": "1000000",
                 "outcomes": ["Yes", "No"],
-            "outcomePrices": ["0.55", "0.45"],
+                "outcomePrices": ["0.55", "0.45"],
                 "clobTokenIds": ["token_yes", "token_no"],
                 "conditionId": "cond_3",
                 "category": "crypto",
-                "tags": ["bitcoin"]
-            }
+                "tags": ["bitcoin"],
+            },
         ]
 
-        filtered = filter_active_btc_markets(raw_markets, max_spread_pct=5.0, min_hours_to_expiry=1.0)
+        filtered = filter_active_btc_markets(
+            raw_markets, max_spread_pct=5.0, min_hours_to_expiry=1.0
+        )
         # Only first market should pass (active, BTC, spread=10% > 5% so actually none pass)
         # Wait, spread is 10% which exceeds max_spread_pct=5%
         # Let's adjust
-        filtered = filter_active_btc_markets(raw_markets, max_spread_pct=15.0, min_hours_to_expiry=1.0)
+        filtered = filter_active_btc_markets(
+            raw_markets, max_spread_pct=15.0, min_hours_to_expiry=1.0
+        )
         assert len(filtered) == 1
         assert filtered[0].id == "1"
 
@@ -210,7 +214,7 @@ class TestOrderBook:
             asks=[[0.51, 100], [0.52, 200]],
             timestamp=int(time.time() * 1000),
             min_order_size=1,
-            tick_size=0.001
+            tick_size=0.001,
         )
         mid = calculate_mid_price(ob)
         assert mid == 0.505
@@ -223,7 +227,7 @@ class TestOrderBook:
             asks=[[0.51, 100]],
             timestamp=int(time.time() * 1000),
             min_order_size=1,
-            tick_size=0.001
+            tick_size=0.001,
         )
         spread_bps = calculate_spread_bps(ob)
         # spread = 0.01, mid = 0.505, bps = (0.01/0.505)*10000 ≈ 198
@@ -238,7 +242,7 @@ class TestOrderBook:
             asks=[],
             timestamp=int(time.time() * 1000),
             min_order_size=1,
-            tick_size=0.001
+            tick_size=0.001,
         )
         mid = calculate_mid_price(ob)
         assert mid is None
@@ -264,7 +268,7 @@ class TestEdgeCalculation:
             no_token_id="no_1",
             condition_id="cond_1",
             category="crypto",
-            tags=["bitcoin"]
+            tags=["bitcoin"],
         )
         edge = get_market_edge(market, predictor_direction=1)  # UP
         assert edge["favored_side"] == "YES"
@@ -288,7 +292,7 @@ class TestEdgeCalculation:
             no_token_id="no_1",
             condition_id="cond_1",
             category="crypto",
-            tags=["bitcoin"]
+            tags=["bitcoin"],
         )
         edge = get_market_edge(market, predictor_direction=-1)  # DOWN
         assert edge["favored_side"] == "YES"
@@ -311,7 +315,7 @@ class TestEdgeCalculation:
             no_token_id="no_1",
             condition_id="cond_1",
             category="crypto",
-            tags=["bitcoin"]
+            tags=["bitcoin"],
         )
         edge = get_market_edge(market, predictor_direction=0)  # FLAT
         assert edge["favored_side"] is None
@@ -333,9 +337,6 @@ class TestPaperTrading:
         opps = scan_markets(predictor_direction=1)
         assert isinstance(opps, list)
 
-
-# Import time for timestamp tests
-import time
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

@@ -3,14 +3,14 @@ Polymarket Paper Trader for BTC markets.
 Uses public Gamma API and CLOB API (no auth required).
 """
 
-import requests
 import json
-import time
 import os
-from datetime import datetime, timedelta
-from typing import List, Dict, Any, Optional
-from dataclasses import dataclass, asdict
-from pathlib import Path
+import time
+from dataclasses import asdict, dataclass
+from datetime import datetime
+from typing import Any
+
+import requests
 
 # API Endpoints
 GAMMA_API = "https://gamma-api.polymarket.com"
@@ -23,6 +23,7 @@ PAPER_TRADES_FILE = "data/paper_trades.jsonl"
 @dataclass
 class Market:
     """Polymarket market representation."""
+
     id: str
     question: str
     slug: str
@@ -37,15 +38,16 @@ class Market:
     no_token_id: str
     condition_id: str
     category: str
-    tags: List[str]
+    tags: list[str]
 
 
 @dataclass
 class OrderBook:
     """Order book from CLOB API."""
+
     token_id: str
-    bids: List[List[float]]  # [[price, size], ...]
-    asks: List[List[float]]
+    bids: list[list[float]]  # [[price, size], ...]
+    asks: list[list[float]]
     timestamp: int
     min_order_size: float
     tick_size: float
@@ -54,6 +56,7 @@ class OrderBook:
 @dataclass
 class PaperTrade:
     """Paper trade record."""
+
     timestamp: str
     market_id: str
     market_question: str
@@ -65,15 +68,13 @@ class PaperTrade:
     strategy: str
     status: str = "OPEN"  # OPEN, CLOSED, RESOLVED
     pnl: float = 0.0
-    resolved_price: Optional[float] = None
-    resolved_at: Optional[str] = None
+    resolved_price: float | None = None
+    resolved_at: str | None = None
 
 
 def fetch_gamma_markets(
-    limit: int = 500,
-    closed: bool = False,
-    active: bool = True
-) -> List[Dict[str, Any]]:
+    limit: int = 500, closed: bool = False, active: bool = True
+) -> list[dict[str, Any]]:
     """
     Fetch markets from Gamma API.
 
@@ -97,7 +98,7 @@ def fetch_gamma_markets(
     return response.json()
 
 
-def fetch_gamma_events(limit: int = 100) -> List[Dict[str, Any]]:
+def fetch_gamma_events(limit: int = 100) -> list[dict[str, Any]]:
     """Fetch events from Gamma API."""
     url = f"{GAMMA_API}/events"
     params = {"limit": limit}
@@ -106,7 +107,7 @@ def fetch_gamma_events(limit: int = 100) -> List[Dict[str, Any]]:
     return response.json()
 
 
-def is_btc_market(market: Dict[str, Any]) -> bool:
+def is_btc_market(market: dict[str, Any]) -> bool:
     """
     Check if a market is related to Bitcoin/BTC.
 
@@ -138,7 +139,7 @@ def is_btc_market(market: Dict[str, Any]) -> bool:
     return False
 
 
-def parse_market(market: Dict[str, Any]) -> Optional[Market]:
+def parse_market(market: dict[str, Any]) -> Market | None:
     """
     Parse raw market data into Market object.
 
@@ -184,17 +185,15 @@ def parse_market(market: Dict[str, Any]) -> Optional[Market]:
             no_token_id=no_token_id,
             condition_id=market.get("conditionId", ""),
             category=market.get("category", ""),
-            tags=market.get("tags", [])
+            tags=market.get("tags", []),
         )
-    except (KeyError, ValueError, IndexError) as e:
+    except (KeyError, ValueError, IndexError):
         return None
 
 
 def filter_active_btc_markets(
-    markets: List[Dict[str, Any]],
-    max_spread_pct: float = 5.0,
-    min_hours_to_expiry: float = 1.0
-) -> List[Market]:
+    markets: list[dict[str, Any]], max_spread_pct: float = 5.0, min_hours_to_expiry: float = 1.0
+) -> list[Market]:
     """
     Filter markets for active BTC markets with tight spread and sufficient time to expiry.
 
@@ -246,7 +245,7 @@ def filter_active_btc_markets(
     return filtered
 
 
-def fetch_order_book(token_id: str) -> Optional[OrderBook]:
+def fetch_order_book(token_id: str) -> OrderBook | None:
     """
     Fetch order book for a token from CLOB API.
 
@@ -270,13 +269,13 @@ def fetch_order_book(token_id: str) -> Optional[OrderBook]:
             asks=[[float(p), float(s)] for p, s in data.get("asks", [])],
             timestamp=data.get("timestamp", int(time.time() * 1000)),
             min_order_size=float(data.get("min_order_size", 1)),
-            tick_size=float(data.get("tick_size", 0.001))
+            tick_size=float(data.get("tick_size", 0.001)),
         )
     except (requests.RequestException, ValueError, KeyError):
         return None
 
 
-def calculate_mid_price(order_book: OrderBook) -> Optional[float]:
+def calculate_mid_price(order_book: OrderBook) -> float | None:
     """Calculate mid price from order book."""
     if not order_book.bids or not order_book.asks:
         return None
@@ -290,7 +289,7 @@ def calculate_mid_price(order_book: OrderBook) -> Optional[float]:
     return (best_bid + best_ask) / 2
 
 
-def calculate_spread_bps(order_book: OrderBook) -> Optional[float]:
+def calculate_spread_bps(order_book: OrderBook) -> float | None:
     """Calculate spread in basis points."""
     if not order_book.bids or not order_book.asks:
         return None
@@ -306,7 +305,7 @@ def calculate_spread_bps(order_book: OrderBook) -> Optional[float]:
     return (spread / mid) * 10000  # basis points
 
 
-def get_market_edge(market: Market, predictor_direction: int) -> Dict[str, Any]:
+def get_market_edge(market: Market, predictor_direction: int) -> dict[str, Any]:
     """
     Calculate edge for a market based on predictor direction.
 
@@ -362,14 +361,10 @@ def get_market_edge(market: Market, predictor_direction: int) -> Dict[str, Any]:
             "implied_prob": implied_prob,
             "fair_prob": fair_prob,
             "edge_bps": edge_bps,
-            "has_edge": edge_bps > 0
+            "has_edge": edge_bps > 0,
         }
 
-    return {
-        "favored_side": None,
-        "edge_bps": 0,
-        "has_edge": False
-    }
+    return {"favored_side": None, "edge_bps": 0, "has_edge": False}
 
 
 def save_paper_trade(trade: PaperTrade):
@@ -380,13 +375,13 @@ def save_paper_trade(trade: PaperTrade):
         f.write(json.dumps(asdict(trade)) + "\n")
 
 
-def load_paper_trades() -> List[PaperTrade]:
+def load_paper_trades() -> list[PaperTrade]:
     """Load all paper trades from JSONL file."""
     trades = []
     if not os.path.exists(PAPER_TRADES_FILE):
         return trades
 
-    with open(PAPER_TRADES_FILE, "r") as f:
+    with open(PAPER_TRADES_FILE) as f:
         for line in f:
             line = line.strip()
             if line:
@@ -416,7 +411,6 @@ def update_paper_trades_pnl():
                 market_data = response.json()
                 if market_data.get("closed", False):
                     # Market resolved - calculate PnL
-                    outcomes = market_data.get("outcomes", [])
                     outcome_prices = market_data.get("outcomePrices", [])
 
                     # Determine winning outcome
@@ -450,7 +444,7 @@ def update_paper_trades_pnl():
                 f.write(json.dumps(asdict(trade)) + "\n")
 
 
-def get_pnl_summary() -> Dict[str, Any]:
+def get_pnl_summary() -> dict[str, Any]:
     """Get summary of paper trading PnL."""
     trades = load_paper_trades()
 
@@ -469,15 +463,13 @@ def get_pnl_summary() -> Dict[str, Any]:
         "lost_count": len(lost),
         "win_rate": len(won) / len(closed_trades) if closed_trades else 0,
         "total_volume": sum(t.size * t.price for t in trades),
-        "avg_edge_bps": sum(t.edge_bps for t in trades) / len(trades) if trades else 0
+        "avg_edge_bps": sum(t.edge_bps for t in trades) / len(trades) if trades else 0,
     }
 
 
 def scan_markets(
-    predictor_direction: int = 0,
-    max_spread_pct: float = 5.0,
-    min_hours_to_expiry: float = 1.0
-) -> List[Dict[str, Any]]:
+    predictor_direction: int = 0, max_spread_pct: float = 5.0, min_hours_to_expiry: float = 1.0
+) -> list[dict[str, Any]]:
     """
     Scan Polymarket for BTC markets and calculate edges.
 
@@ -494,9 +486,7 @@ def scan_markets(
 
     # Filter for active BTC markets
     btc_markets = filter_active_btc_markets(
-        raw_markets,
-        max_spread_pct=max_spread_pct,
-        min_hours_to_expiry=min_hours_to_expiry
+        raw_markets, max_spread_pct=max_spread_pct, min_hours_to_expiry=min_hours_to_expiry
     )
 
     opportunities = []
@@ -532,7 +522,7 @@ def scan_markets(
             "no_spread_bps": no_spread_bps,
             "predictor_direction": predictor_direction,
             "edge_analysis": edge_analysis,
-            "timestamp": datetime.now().isoformat()
+            "timestamp": datetime.now().isoformat(),
         }
 
         opportunities.append(opportunity)
@@ -541,12 +531,7 @@ def scan_markets(
 
 
 def place_paper_trade(
-    market: Market,
-    side: str,
-    size: float,
-    edge_bps: float,
-    model: str,
-    strategy: str
+    market: Market, side: str, size: float, edge_bps: float, model: str, strategy: str
 ) -> PaperTrade:
     """
     Place a paper trade.
@@ -573,7 +558,7 @@ def place_paper_trade(
         size=size,
         edge_bps=edge_bps,
         model=model,
-        strategy=strategy
+        strategy=strategy,
     )
 
     save_paper_trade(trade)
