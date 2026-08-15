@@ -18,6 +18,7 @@ from binance_feed import (
     calculate_order_book_imbalance,
     get_klines_last_30_days
 )
+from config import get_config
 
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
@@ -28,12 +29,51 @@ import xgboost as xgb
 import joblib
 
 
-# Constants
-MODEL_PATH = "models/direction_model.pkl"
-SYMBOL = "BTCUSDT"
-THRESHOLD_PCT = 0.0005  # ±0.05% for Flat classification
-PREDICTION_HORIZON = 5  # 5 minutes ahead
-LOOKBACK_WINDOWS = [5, 15, 30, 60, 120]  # minutes for rolling features
+# Load configuration
+_predictor_config = get_config("predictor")
+_models_config = get_config("models")
+
+# Constants from config
+MODEL_PATH = _predictor_config.get("model_path", "models/direction_model.pkl")
+THRESHOLD_PCT = _predictor_config.get("flat_threshold_pct", 0.0005)
+PREDICTION_HORIZON = _predictor_config.get("prediction_horizon_minutes", 5)
+LOOKBACK_WINDOWS = _predictor_config.get("lookback_windows", [5, 15, 30, 60, 120])
+MOMENTUM_PERIODS = _predictor_config.get("momentum_periods", [3, 5, 10])
+RSI_PERIODS = _predictor_config.get("rsi_periods", [7, 14, 21])
+MACD_FAST = _predictor_config.get("macd_fast", 12)
+MACD_SLOW = _predictor_config.get("macd_slow", 26)
+MACD_SIGNAL = _predictor_config.get("macd_signal", 9)
+BOLLINGER_PERIOD = _predictor_config.get("bollinger_period", 20)
+BOLLINGER_STD_DEV = _predictor_config.get("bollinger_std_dev", 2.0)
+VALIDATION_SPLIT = _predictor_config.get("validation_split", 0.2)
+
+# Model hyperparameters from config
+LR_PARAMS = _models_config.get("logistic_regression", {
+    "max_iter": 1000,
+    "class_weight": "balanced",
+    "random_state": 42,
+})
+RF_PARAMS = _models_config.get("random_forest", {
+    "n_estimators": 200,
+    "max_depth": 15,
+    "min_samples_split": 10,
+    "min_samples_leaf": 5,
+    "class_weight": "balanced",
+    "random_state": 42,
+    "n_jobs": -1,
+})
+XGB_PARAMS = _models_config.get("xgboost", {
+    "n_estimators": 200,
+    "max_depth": 6,
+    "learning_rate": 0.05,
+    "subsample": 0.8,
+    "colsample_bytree": 0.8,
+    "random_state": 42,
+    "n_jobs": -1,
+    "eval_metric": "mlogloss",
+    "objective": "multi:softprob",
+    "num_class": 3,
+})
 
 
 def calculate_rsi(prices: pd.Series, period: int = 14) -> pd.Series:
@@ -107,18 +147,18 @@ def build_features(df: pd.DataFrame, order_book_imbalance: float = 0.0) -> pd.Da
     features['log_return_1m'] = np.log(close / close.shift(1))
     features['log_return_5m'] = np.log(close / close.shift(5))
 
-    # RSI at multiple periods
-    for period in [7, 14, 21]:
+    # RSI at multiple periods from config
+    for period in RSI_PERIODS:
         features[f'rsi_{period}'] = calculate_rsi(close, period)
 
-    # MACD
-    macd, signal, hist = calculate_macd(close)
+    # MACD from config
+    macd, signal, hist = calculate_macd(close, fast=MACD_FAST, slow=MACD_SLOW, signal=MACD_SIGNAL)
     features['macd'] = macd
     features['macd_signal'] = signal
     features['macd_hist'] = hist
 
-    # Bollinger Bands
-    bb_upper, bb_middle, bb_lower = calculate_bollinger_bands(close)
+    # Bollinger Bands from config
+    bb_upper, bb_middle, bb_lower = calculate_bollinger_bands(close, period=BOLLINGER_PERIOD, std_dev=BOLLINGER_STD_DEV)
     features['bb_upper'] = bb_upper
     features['bb_middle'] = bb_middle
     features['bb_lower'] = bb_lower
@@ -137,16 +177,17 @@ def build_features(df: pd.DataFrame, order_book_imbalance: float = 0.0) -> pd.Da
     features['volume_ratio'] = volume / features['volume_ma_5']
     features['buy_volume_ratio'] = df['taker_buy_volume'] / volume
 
-    # Volatility
-    features['volatility_5m'] = close.pct_change().rolling(5).std()
-    features['volatility_15m'] = close.pct_change().rolling(15).std()
-    features['volatility_30m'] = close.pct_change().rolling(30).std()
+    # Volatility using lookback windows from config
+    for window in LOOKBACK_WINDOWS:
+        if window <= 60:  # Only use reasonable windows for volatility
+            features[f'volatility_{window}m'] = close.pct_change().rolling(window).std()
 
-    # Price position relative to recent range
-    for window in [5, 15, 30, 60]:
-        rolling_high = high.rolling(window).max()
-        rolling_low = low.rolling(window).min()
-        features[f'price_position_{window}m'] = (close - rolling_low) / (rolling_high - rolling_low)
+    # Price position relative to recent range using lookback windows from config
+    for window in LOOKBACK_WINDOWS:
+        if window <= 120:  # Reasonable limit
+            rolling_high = high.rolling(window).max()
+            rolling_low = low.rolling(window).min()
+            features[f'price_position_{window}m'] = (close - rolling_low) / (rolling_high - rolling_low)
 
     # Order book imbalance (same for all rows, but useful as feature)
     features['ob_imbalance'] = order_book_imbalance
@@ -156,22 +197,21 @@ def build_features(df: pd.DataFrame, order_book_imbalance: float = 0.0) -> pd.Da
     features['minute'] = df.index.minute
     features['day_of_week'] = df.index.dayofweek
 
-    # Momentum
-    features['momentum_3'] = close.pct_change(3)
-    features['momentum_5'] = close.pct_change(5)
-    features['momentum_10'] = close.pct_change(10)
+    # Momentum using momentum_periods from config
+    for window in MOMENTUM_PERIODS:
+        features[f'momentum_{window}'] = close.pct_change(window)
 
     return features
 
 
-def create_target(df: pd.DataFrame, horizon: int = 5, threshold: float = 0.0005) -> pd.Series:
+def create_target(df: pd.DataFrame, horizon: int = PREDICTION_HORIZON, threshold: float = THRESHOLD_PCT) -> pd.Series:
     """
     Create target variable: 1=Up, 0=Flat, -1=Down based on future price movement.
 
     Args:
         df: DataFrame with close prices
-        horizon: Minutes ahead to predict
-        threshold: Minimum % change to classify as Up/Down
+        horizon: Minutes ahead to predict (default from config)
+        threshold: Minimum % change to classify as Up/Down (default from config)
 
     Returns:
         Series with target values (-1, 0, 1)
@@ -189,8 +229,8 @@ def create_target(df: pd.DataFrame, horizon: int = 5, threshold: float = 0.0005)
 def prepare_training_data(
     klines: List[Dict],
     order_book_imbalance: float = 0.0,
-    horizon: int = 5,
-    threshold: float = 0.0005
+    horizon: int = PREDICTION_HORIZON,
+    threshold: float = THRESHOLD_PCT
 ) -> Tuple[pd.DataFrame, pd.Series]:
     """
     Prepare features and target for training.
@@ -229,22 +269,14 @@ class DirectionPredictor:
         """Train Logistic Regression with scaling."""
         pipe = Pipeline([
             ('scaler', StandardScaler()),
-            ('clf', LogisticRegression(max_iter=1000, class_weight='balanced', random_state=42))
+            ('clf', LogisticRegression(**LR_PARAMS))
         ])
         pipe.fit(X, y)
         return pipe
 
     def train_random_forest(self, X: pd.DataFrame, y: pd.Series) -> RandomForestClassifier:
         """Train Random Forest."""
-        rf = RandomForestClassifier(
-            n_estimators=200,
-            max_depth=15,
-            min_samples_split=10,
-            min_samples_leaf=5,
-            class_weight='balanced',
-            random_state=42,
-            n_jobs=-1
-        )
+        rf = RandomForestClassifier(**RF_PARAMS)
         rf.fit(X, y)
         return rf
 
@@ -253,18 +285,7 @@ class DirectionPredictor:
         # Map labels -1,0,1 to 0,1,2 for XGBoost
         y_mapped = y.map({-1: 0, 0: 1, 1: 2})
 
-        xgb_clf = xgb.XGBClassifier(
-            n_estimators=200,
-            max_depth=6,
-            learning_rate=0.05,
-            subsample=0.8,
-            colsample_bytree=0.8,
-            random_state=42,
-            n_jobs=-1,
-            eval_metric='mlogloss',
-            objective='multi:softprob',
-            num_class=3
-        )
+        xgb_clf = xgb.XGBClassifier(**XGB_PARAMS)
         xgb_clf.fit(X, y_mapped)
         return xgb_clf
 
@@ -357,8 +378,8 @@ class DirectionPredictor:
         print(f"Training on {len(X)} samples with {X.shape[1]} features...")
         self.feature_names = list(X.columns)
 
-        # Split: last 20% for validation
-        split_idx = int(len(X) * 0.8)
+        # Split: use validation_split from config (e.g., 0.2 means last 20% for validation)
+        split_idx = int(len(X) * (1 - VALIDATION_SPLIT))
         X_train, X_val = X.iloc[:split_idx], X.iloc[split_idx:]
         y_train, y_val = y.iloc[:split_idx], y.iloc[split_idx:]
 

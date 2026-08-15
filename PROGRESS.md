@@ -88,3 +88,13 @@ Run with: `python3 scripts/trading_loop.py`
 - src/binance_feed.py updated to use configuration system
 - Added PyYAML dependency to requirements.txt
 - All 56 tests pass (2 slow model training tests also pass but take ~2 min)
+
+### Configuration Enhancement: Direction Predictor fully configurable
+- Added `momentum_periods` to config.yaml for momentum feature periods
+- src/direction_predictor.py now loads all feature parameters from config:
+  - RSI periods, MACD parameters, Bollinger Bands parameters
+  - Lookback windows for volatility and price position
+  - Momentum periods for momentum features
+  - Model hyperparameters (Logistic Regression, Random Forest, XGBoost)
+  - Validation split ratio
+- All 58 tests pass with real API calls (no mocks)
