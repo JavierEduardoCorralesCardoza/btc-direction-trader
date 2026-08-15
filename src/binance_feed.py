@@ -3,6 +3,10 @@ Binance public API feed for BTCUSDT data.
 No API key required - uses public endpoints only.
 """
 
+import sys
+import os
+sys.path.insert(0, os.path.dirname(__file__))
+
 import requests
 import time
 from datetime import datetime, timedelta
