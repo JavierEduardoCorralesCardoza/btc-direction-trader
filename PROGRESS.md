@@ -182,3 +182,12 @@ Run with: `python3 scripts/trading_loop.py`
 - All 58 tests pass with real API calls (no mocks)
 - mypy and ruff checks pass
 - Commit: cbc067f
+
+### Fix: Resolve mypy errors and improve dry-run trade tracking in trading_loop.py (2026-08-15)
+- Add proper type annotations for predictor, signal handler, and all methods
+- Import PaperTrade from polymarket_trader for dry-run mock trades
+- Fix dry-run to use actual market price instead of non-existent trade_signal.price
+- Create proper PaperTrade objects for dry-run tracking instead of dynamic types
+- Fix variable shadowing issue (trade vs placed_trade)
+- All 58 tests pass, mypy and ruff checks pass
+- Commit: 4c93515
