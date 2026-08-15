@@ -8,9 +8,10 @@ import os
 
 # Import from existing modules
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Callable
+from typing import Any
 
 import pandas as pd
 
@@ -241,7 +242,7 @@ def strategy_kelly_quarter(
             size=max(kelly_size, 1.0),  # Minimum $1
             edge_bps=edge_bps,
             confidence=predictor_result.get("confidence", 0.5),
-            reason=f"Kelly {kelly_fraction*100:.0f}%: full_kelly={kelly_full:.3f}, size=${kelly_size:.2f}",
+            reason=f"Kelly {kelly_fraction * 100:.0f}%: full_kelly={kelly_full:.3f}, size=${kelly_size:.2f}",
             metadata={
                 "kelly_fraction": kelly_fraction,
                 "full_kelly": kelly_full,
@@ -389,7 +390,7 @@ def strategy_ensemble_only(
             size=base_size,
             edge_bps=edge_bps,
             confidence=predictor_result.get("confidence", 0.5),
-            reason=f"All models agree on {['DOWN','FLAT','UP'][ensemble_dir+1]}, edge={edge_bps:.1f} bps",
+            reason=f"All models agree on {['DOWN', 'FLAT', 'UP'][ensemble_dir + 1]}, edge={edge_bps:.1f} bps",
             metadata={"ensemble_direction": ensemble_dir, "ensemble_agrees": True},
         )
     return None
