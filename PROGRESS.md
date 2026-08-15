@@ -191,3 +191,9 @@ Run with: `python3 scripts/trading_loop.py`
 - Fix variable shadowing issue (trade vs placed_trade)
 - All 58 tests pass, mypy and ruff checks pass
 - Commit: 4c93515
+
+### Fix: Resolve final mypy error in trading_loop.py (2026-08-15)
+- Fixed `no-any-return` error on line 129 by using local variable with explicit type annotation for predictor
+- Type narrowing with `assert predictor is not None` after None check
+- Explicit `dict[str, Any]` type annotation on result variable
+- All 58 tests pass, mypy and ruff checks pass across entire codebase

@@ -116,6 +116,10 @@ class TradingLoop:
                 "individual_probas": {},
             }
 
+        # Type narrowing for mypy
+        predictor = self.predictor
+        assert predictor is not None
+
         try:
             # Get recent klines for feature building
             df = get_klines_as_dataframe(interval="1m", limit=200)
@@ -125,7 +129,7 @@ class TradingLoop:
             imbalance = calculate_order_book_imbalance(ob)
 
             # Make prediction
-            result = self.predictor.predict_live(df, imbalance)
+            result: dict[str, Any] = predictor.predict_live(df, imbalance)
             return result
         except Exception as e:
             logger.error(f"Prediction failed: {e}")
