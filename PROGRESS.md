@@ -105,3 +105,10 @@ Run with: `python3 scripts/trading_loop.py`
 - Git working tree clean, 10 commits ahead of origin (push failed due to auth - local commits preserved)
 - Project is production-ready for paper trading
 - Configuration system fully integrated across all components
+
+### Fix: Added sys.path insertion to binance_feed.py for direct imports (2026-08-15)
+- Fixed ModuleNotFoundError when importing src.binance_feed directly
+- Added `sys.path.insert(0, os.path.dirname(__file__))` before config import
+- Allows binance_feed.py to be imported as a standalone module
+- All 58 tests pass
+- Commit: 1987741
