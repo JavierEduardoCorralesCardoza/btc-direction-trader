@@ -197,3 +197,9 @@ Run with: `python3 scripts/trading_loop.py`
 - Type narrowing with `assert predictor is not None` after None check
 - Explicit `dict[str, Any]` type annotation on result variable
 - All 58 tests pass, mypy and ruff checks pass across entire codebase
+
+### Code Quality: Fix ruff deprecated top-level settings warning (2026-08-15)
+- Moved `select` and `ignore` from top-level `[tool.ruff]` to `[tool.ruff.lint]` section in pyproject.toml
+- Eliminated deprecation warning: "The top-level linter settings are deprecated in favour of their counterparts in the `lint` section"
+- All 58 tests pass, mypy and ruff checks pass cleanly across entire codebase
+- Commit: (this commit)
