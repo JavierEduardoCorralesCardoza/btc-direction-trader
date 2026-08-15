@@ -127,3 +127,9 @@ Run with: `python3 scripts/trading_loop.py`
 - Once mode runs a single cycle and exits (useful for testing/cron)
 - Configurable intervals and limits via command line
 - All 58 tests pass
+
+### Added Makefile for development tasks (2026-08-15)
+- Created Makefile with common development targets
+- Targets: install-dev, test, lint, type-check, format, run, run-dry-run, run-once, clean, check, validate
+- Simplifies running tests, linting, type checking, and trading loop commands
+- Follows conventions from pyproject.toml tool configurations
