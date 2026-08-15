@@ -112,3 +112,10 @@ Run with: `python3 scripts/trading_loop.py`
 - Allows binance_feed.py to be imported as a standalone module
 - All 58 tests pass
 - Commit: 1987741
+
+### Added pyproject.toml for modern Python packaging (2026-08-15)
+- Added pyproject.toml with build-system, project metadata, dependencies
+- Configured optional dependencies for dev and test environments
+- Added entry point script: `btc-trader` for running trading loop
+- Configured tool settings for black, ruff, mypy, pytest
+- All 58 tests pass
