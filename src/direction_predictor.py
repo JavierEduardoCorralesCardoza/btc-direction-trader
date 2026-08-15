@@ -305,17 +305,47 @@ class DirectionPredictor:
         rf.fit(X, y)
         return rf
 
-    def train_xgboost(self, X: pd.DataFrame, y: pd.Series) -> xgb.XGBClassifier:
+    def train_xgboost(self, X: pd.DataFrame, y: pd.Series) -> xgb.XGBClassifier | Any:
         """Train XGBoost."""
         # Map labels -1,0,1 to 0,1,2 for XGBoost
         y_mapped = y.map({-1: 0, 0: 1, 1: 2})
 
-        xgb_clf = xgb.XGBClassifier(**XGB_PARAMS)
+        # Determine actual number of classes in training data
+        unique_classes = y_mapped.unique()
+        n_classes = len(unique_classes)
+
+        # Create params
+        params = XGB_PARAMS.copy()
+
+        # If only 2 classes, use binary objective
+        if n_classes == 2:
+            params["objective"] = "binary:logistic"
+            # For binary, we need to map to 0,1
+            y_mapped = (y_mapped > 0).astype(int)
+            # Check again after binary mapping
+            unique_classes = y_mapped.unique()
+            n_classes = len(unique_classes)
+        else:
+            params["objective"] = "multi:softprob"
+
+        # Handle edge case: only 1 class in training data (after any mapping)
+        if n_classes == 1:
+            # Create a dummy classifier that always predicts the single class
+            from sklearn.dummy import DummyClassifier
+
+            dummy = DummyClassifier(strategy="constant", constant=unique_classes[0])
+            dummy.fit(X, y_mapped)
+            # Wrap to have classes_ attribute like XGBoost
+            dummy.classes_ = unique_classes
+            return dummy
+
+        params["num_class"] = n_classes
+        xgb_clf = xgb.XGBClassifier(**params)
         xgb_clf.fit(X, y_mapped)
         return xgb_clf
 
     def predict_proba(self, X: pd.DataFrame) -> dict[str, np.ndarray]:
-        """Get prediction probabilities from all models."""
+        """Get prediction probabilities from all models, normalized to 3 classes (-1, 0, 1)."""
         probas = {}
 
         # Logistic Regression
@@ -326,9 +356,23 @@ class DirectionPredictor:
         if "rf" in self.models:
             probas["rf"] = self.models["rf"].predict_proba(X)
 
-        # XGBoost
+        # XGBoost - normalize to 3 classes
         if "xgb" in self.models:
-            probas["xgb"] = self.models["xgb"].predict_proba(X)
+            xgb_proba = self.models["xgb"].predict_proba(X)
+            xgb_classes = self.models["xgb"].classes_
+
+            if xgb_proba.shape[1] == 2:
+                # Binary: map to 3-class format
+                # Create 3-column array: [P(Down), P(Flat), P(Up)]
+                normalized = np.zeros((X.shape[0], 3))
+                for i, cls in enumerate(xgb_classes):
+                    # cls is 0 or 1 (mapped from original -1,0,1)
+                    orig_cls = {0: -1, 1: 0, 2: 1}.get(cls, 0)
+                    idx = orig_cls + 1  # -1->0, 0->1, 1->2
+                    normalized[:, idx] = xgb_proba[:, i]
+                probas["xgb"] = normalized
+            else:
+                probas["xgb"] = xgb_proba
 
         return probas
 
@@ -372,10 +416,22 @@ class DirectionPredictor:
     ) -> dict[str, float]:
         """Evaluate model and return metrics."""
         if model_name == "xgb":
-            # XGBoost with multi:softprob: use predict_proba for probabilities
+            # XGBoost: handle both binary and multi-class
             y_pred_proba = model.predict_proba(X)
-            y_pred_mapped = np.argmax(y_pred_proba, axis=1)
-            y_pred = pd.Series(y_pred_mapped, index=y.index).map({0: -1, 1: 0, 2: 1})
+            if y_pred_proba.shape[1] == 2:
+                # Binary classification (0, 1) -> map to original labels
+                # Classes are 0 and 1 (from y_mapped > 0), original labels were 0 and 1 (Flat and Up)
+                # or -1 and 0 (Down and Flat). We need to infer from training.
+                y_pred_mapped = np.argmax(y_pred_proba, axis=1)
+                # Check which classes were present in training
+                classes = model.classes_
+                # Map 0->first class, 1->second class
+                class_map = {0: classes[0], 1: classes[1]}
+                y_pred = pd.Series(y_pred_mapped, index=y.index).map(class_map).map({0: -1, 1: 0, 2: 1})
+            else:
+                # Multi-class (3 classes)
+                y_pred_mapped = np.argmax(y_pred_proba, axis=1)
+                y_pred = pd.Series(y_pred_mapped, index=y.index).map({0: -1, 1: 0, 2: 1})
         else:
             y_pred = pd.Series(model.predict(X), index=y.index)
 
@@ -591,8 +647,16 @@ def run_backtest(klines: list[dict], order_book_imbalance: float = 0.0) -> dict[
             preds = predictor.predict_ensemble(X, method="weighted")
         elif name in predictor.models:
             if name == "xgb":
-                pred_mapped = predictor.models[name].predict(X)
-                preds = pd.Series(pred_mapped).map({0: -1, 1: 0, 2: 1}).values
+                # Handle binary or multi-class XGBoost
+                model = predictor.models[name]
+                pred_mapped = model.predict(X)
+                classes = model.classes_
+                if len(classes) == 2:
+                    # Binary: map back to original labels
+                    class_map = {0: classes[0], 1: classes[1]}
+                    preds = pd.Series(pred_mapped).map(class_map).map({0: -1, 1: 0, 2: 1}).values
+                else:
+                    preds = pd.Series(pred_mapped).map({0: -1, 1: 0, 2: 1}).values
             else:
                 preds = predictor.models[name].predict(X)
         else:

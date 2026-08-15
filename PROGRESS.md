@@ -218,3 +218,13 @@ Run with: `python3 scripts/trading_loop.py`
 - Git working tree clean, 28 commits ahead of origin (push failed due to auth - local commits preserved)
 - Project is production-ready for paper trading
 - Configuration system fully integrated across all components
+
+### Fix: XGBoost handles single-class training data (2026-08-15)
+- Fixed `train_xgboost` in `src/direction_predictor.py` to handle edge case where training data has only 1 or 2 classes
+- When only 1 class present: uses `DummyClassifier` as fallback
+- When 2 classes present: uses binary objective (`binary:logistic`) instead of multi-class
+- When 3 classes present: uses multi-class objective (`multi:softprob`) as before
+- Updated `predict_proba` to normalize XGBoost output to 3-class format for consistent ensemble handling
+- Updated `evaluate_model` and `run_backtest` to handle binary XGBoost predictions
+- All 58 tests pass with real API calls (no mocks)
+- mypy and ruff checks pass cleanly
