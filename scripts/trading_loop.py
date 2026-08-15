@@ -22,6 +22,7 @@ from binance_feed import (
     get_klines_as_dataframe,
     get_order_book,
 )
+from config import get_config
 from direction_predictor import DirectionPredictor
 from polymarket_trader import (
     Market,
@@ -37,20 +38,24 @@ from strategies import (
     save_strategy_comparison,
 )
 
-# Configuration defaults
-DEFAULT_SCAN_INTERVAL = 300  # 5 minutes
-DEFAULT_PNL_UPDATE_INTERVAL = 3600  # 1 hour
-DEFAULT_MIN_EDGE_BPS = 50
-DEFAULT_BASE_TRADE_SIZE = 100.0  # dollars
-DEFAULT_MAX_TRADES_PER_CYCLE = 3
-DEFAULT_LOG_FILE = "logs/trading_loop.log"
+# Load configuration
+_trading_config = get_config("trading")
+_logging_config = get_config("logging")
+
+# Configuration defaults from config.yaml
+DEFAULT_SCAN_INTERVAL = _trading_config.get("scan_interval_seconds", 300)  # 5 minutes
+DEFAULT_PNL_UPDATE_INTERVAL = _trading_config.get("pnl_update_interval_seconds", 3600)  # 1 hour
+DEFAULT_MIN_EDGE_BPS = _trading_config.get("min_edge_bps", 50.0)
+DEFAULT_BASE_TRADE_SIZE = _trading_config.get("base_trade_size", 100.0)  # dollars
+DEFAULT_MAX_TRADES_PER_CYCLE = _trading_config.get("max_trades_per_cycle", 3)
+DEFAULT_LOG_FILE = _logging_config.get("file", "logs/trading_loop.log")
 
 
 # Setup logging
 os.makedirs(os.path.dirname(DEFAULT_LOG_FILE), exist_ok=True)
 logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s | %(levelname)-8s | %(message)s",
+    level=getattr(logging, _logging_config.get("level", "INFO")),
+    format=_logging_config.get("format", "%(asctime)s | %(levelname)-8s | %(message)s"),
     handlers=[logging.FileHandler(DEFAULT_LOG_FILE), logging.StreamHandler()],
 )
 logger = logging.getLogger(__name__)

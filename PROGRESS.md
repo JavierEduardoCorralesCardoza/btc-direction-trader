@@ -203,3 +203,10 @@ Run with: `python3 scripts/trading_loop.py`
 - Eliminated deprecation warning: "The top-level linter settings are deprecated in favour of their counterparts in the `lint` section"
 - All 58 tests pass, mypy and ruff checks pass cleanly across entire codebase
 - Commit: (this commit)
+
+### Configuration Integration: Trading Loop uses config.yaml (2026-08-15)
+- Updated `scripts/trading_loop.py` to load settings from `config.yaml` via `src/config.py`
+- Removed hardcoded defaults that duplicated config.yaml (scan_interval, pnl_update_interval, min_edge_bps, base_trade_size, max_trades_per_cycle, log_file)
+- Logging level and format now also configurable via config.yaml
+- All 58 tests pass, mypy and ruff checks clean
+- System now fully consistent: binance_feed.py, direction_predictor.py, and trading_loop.py all use centralized config
