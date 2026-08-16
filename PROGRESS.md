@@ -342,3 +342,13 @@ Run with: `python3 scripts/trading_loop.py`
 - Project is production-ready for paper trading
 - Configuration system fully integrated across all components
 - Package installable with working console scripts
+
+### Added Strategy Backtest Script (2026-08-16)
+- Created `scripts/backtest_strategies.py` for comprehensive strategy backtesting
+- Simulates Polymarket markets based on historical BTC price movements
+- Evaluates all 6 strategies with PnL, win rate, Sharpe ratio, max drawdown
+- CLI arguments: --days, --step, --bankroll, --max-positions, --spread, --max-steps, --model, --output, --no-cache, --train-model
+- Caches klines data in parquet format for fast re-runs
+- Outputs detailed JSON results to `data/backtest_results.json`
+- All linting (ruff) and type checking (mypy) pass
+- Example run: 10 steps on 7 days data showed KellyQuarter as best strategy (0.91% ROI)
