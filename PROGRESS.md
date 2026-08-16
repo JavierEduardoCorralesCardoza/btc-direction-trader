@@ -258,3 +258,12 @@ Run with: `python3 scripts/trading_loop.py`
 - Configurable display limit and optional sections
 - All linting (ruff) and type checking (mypy) pass
 - Useful for monitoring paper trading performance
+
+### Fix: Resolved mypy errors and improved view_trades.py (2026-08-16)
+- Fixed `load_paper_trades()` to accept custom file path by temporarily overriding module constant
+- Changed from dict-based to PaperTrade dataclass attribute access (fixes mypy attr-defined errors)
+- Added RESOLVED status handling in strategy breakdown (was only checking CLOSED)
+- Fixed binary XGBoost prediction mapping line formatting in direction_predictor.py
+- All 58 tests pass with real API calls (no mocks)
+- mypy and ruff checks pass cleanly across entire codebase
+- Commit: b7086f5
