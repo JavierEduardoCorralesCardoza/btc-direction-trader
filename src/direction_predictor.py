@@ -427,7 +427,9 @@ class DirectionPredictor:
                 classes = model.classes_
                 # Map 0->first class, 1->second class
                 class_map = {0: classes[0], 1: classes[1]}
-                y_pred = pd.Series(y_pred_mapped, index=y.index).map(class_map).map({0: -1, 1: 0, 2: 1})
+                y_pred = (
+                    pd.Series(y_pred_mapped, index=y.index).map(class_map).map({0: -1, 1: 0, 2: 1})
+                )
             else:
                 # Multi-class (3 classes)
                 y_pred_mapped = np.argmax(y_pred_proba, axis=1)

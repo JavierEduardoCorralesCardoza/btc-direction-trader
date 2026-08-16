@@ -411,7 +411,9 @@ def main() -> None:
     logging_config = get_config("logging")
 
     scan_interval = trading_config.get("scan_interval_seconds", DEFAULT_SCAN_INTERVAL)
-    pnl_update_interval = trading_config.get("pnl_update_interval_seconds", DEFAULT_PNL_UPDATE_INTERVAL)
+    pnl_update_interval = trading_config.get(
+        "pnl_update_interval_seconds", DEFAULT_PNL_UPDATE_INTERVAL
+    )
     max_trades_per_cycle = trading_config.get("max_trades_per_cycle", DEFAULT_MAX_TRADES_PER_CYCLE)
     log_file = logging_config.get("file", DEFAULT_LOG_FILE)
     log_level = logging_config.get("level", "INFO")

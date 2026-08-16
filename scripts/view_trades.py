@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from polymarket_trader import get_pnl_summary, load_paper_trades
+from polymarket_trader import PaperTrade, get_pnl_summary, load_paper_trades
 
 
 def format_timestamp(ts: str) -> str:
@@ -24,7 +24,7 @@ def format_timestamp(ts: str) -> str:
         return ts
 
 
-def print_trades(trades: list[dict], limit: int | None = None) -> None:
+def print_trades(trades: list[PaperTrade], limit: int | None = None) -> None:
     """Print trades in a formatted table."""
     if not trades:
         print("No trades found.")
@@ -37,18 +37,20 @@ def print_trades(trades: list[dict], limit: int | None = None) -> None:
     print(f"{'='*120}")
 
     # Header
-    print(f"{'#':>3}  {'Timestamp':<20}  {'Market':<35}  {'Side':<4}  {'Price':>8}  {'Size':>8}  {'Edge(bps)':>9}  {'Strategy':<20}  {'Status'}")
+    print(
+        f"{'#':>3}  {'Timestamp':<20}  {'Market':<35}  {'Side':<4}  {'Price':>8}  {'Size':>8}  {'Edge(bps)':>9}  {'Strategy':<20}  {'Status'}"
+    )
     print("-" * 120)
 
     for i, trade in enumerate(display_trades, 1):
-        market_q = trade.get("market_question", "")[:33]
-        side = trade.get("side", "")
-        price = trade.get("price", 0)
-        size = trade.get("size", 0)
-        edge = trade.get("edge_bps", 0)
-        strategy = trade.get("strategy", "")[:18]
-        status = trade.get("status", "")
-        timestamp = format_timestamp(trade.get("timestamp", ""))
+        market_q = trade.market_question[:33]
+        side = trade.side
+        price = trade.price
+        size = trade.size
+        edge = trade.edge_bps
+        strategy = trade.strategy[:18]
+        status = trade.status
+        timestamp = format_timestamp(trade.timestamp)
 
         print(
             f"{i:>3}  {timestamp:<20}  {market_q:<35}  {side:<4}  {price:>8.4f}  "
@@ -72,7 +74,7 @@ def print_pnl_summary() -> None:
     print(f"Unrealized PnL:   ${summary['unrealized_pnl']:>10.2f}")
 
 
-def print_strategy_breakdown(trades: list[dict]) -> None:
+def print_strategy_breakdown(trades: list[PaperTrade]) -> None:
     """Print PnL breakdown by strategy."""
     if not trades:
         return
@@ -80,9 +82,9 @@ def print_strategy_breakdown(trades: list[dict]) -> None:
     strategy_stats: dict[str, dict] = {}
 
     for trade in trades:
-        strategy = trade.get("strategy", "unknown")
-        pnl = trade.get("pnl", 0)
-        status = trade.get("status", "OPEN")
+        strategy = trade.strategy
+        pnl = trade.pnl
+        status = trade.status
 
         if strategy not in strategy_stats:
             strategy_stats[strategy] = {
@@ -96,9 +98,9 @@ def print_strategy_breakdown(trades: list[dict]) -> None:
 
         stats = strategy_stats[strategy]
         stats["trade_count"] += 1
-        stats["total_volume"] += trade.get("size", 0)
+        stats["total_volume"] += trade.size
 
-        if status == "CLOSED":
+        if status == "CLOSED" or status == "RESOLVED":
             stats["total_pnl"] += pnl
             if pnl > 0:
                 stats["wins"] += 1
@@ -113,7 +115,9 @@ def print_strategy_breakdown(trades: list[dict]) -> None:
     print(f"{'Strategy':<22}  {'Trades':>6}  {'Volume':>10}  {'PnL':>10}  {'Win%':>6}  {'Open':>4}")
     print("-" * 80)
 
-    for strategy, stats in sorted(strategy_stats.items(), key=lambda x: x[1]["total_pnl"], reverse=True):
+    for strategy, stats in sorted(
+        strategy_stats.items(), key=lambda x: x[1]["total_pnl"], reverse=True
+    ):
         closed = stats["wins"] + stats["losses"]
         win_pct = (stats["wins"] / closed * 100) if closed > 0 else 0
         print(
@@ -169,13 +173,22 @@ def main() -> None:
         print("Run the trading loop first to generate paper trades.")
         sys.exit(1)
 
-    trades = load_paper_trades(str(trades_file))
+    # Temporarily override the default file path
+    import polymarket_trader
+
+    original_file = polymarket_trader.PAPER_TRADES_FILE
+    polymarket_trader.PAPER_TRADES_FILE = str(trades_file)
+
+    trades = load_paper_trades()
+
+    # Restore original file path
+    polymarket_trader.PAPER_TRADES_FILE = original_file
 
     # Apply filters
     if args.strategy:
-        trades = [t for t in trades if t.get("strategy") == args.strategy]
+        trades = [t for t in trades if t.strategy == args.strategy]
     if args.status:
-        trades = [t for t in trades if t.get("status") == args.status]
+        trades = [t for t in trades if t.status == args.status]
 
     if not trades:
         print("No trades match the specified filters.")
