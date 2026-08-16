@@ -31,7 +31,8 @@ test = [
 ]
 
 [project.scripts]
-btc-trader = "scripts.trading_loop:main"
+btc-trader = "cli:main"
+btc-view-trades = "cli_view:main"
 
 [project.urls]
 Homepage = "https://github.com/JavierEduardoCorralesCardoza/btc-direction-trader"

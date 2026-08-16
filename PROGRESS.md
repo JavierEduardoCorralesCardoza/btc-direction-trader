@@ -277,3 +277,10 @@ Run with: `python3 scripts/trading_loop.py`
 - Project is production-ready for paper trading
 - Configuration system fully integrated across all components
 - Entry point `btc-trader` available via pyproject.toml
+
+### CLI Entry Points: Added working console scripts (2026-08-16)
+- Fixed pyproject.toml to include working `btc-trader` and `btc-view-trades` entry points
+- Created `src/cli.py` and `src/cli_view.py` wrapper modules with proper path handling
+- Both commands now install and run correctly via `pip install -e .`
+- All 58 tests pass, mypy and ruff checks pass cleanly
+- Commit: (this commit)
