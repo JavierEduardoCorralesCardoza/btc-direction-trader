@@ -189,6 +189,19 @@ class TestNotificationManager:
 
         assert result is False
 
+    def test_notify_trade_placed_console_only(self) -> None:
+        """Test notify_trade_placed when console enabled but webhook disabled."""
+        config = {
+            "enabled": False,
+            "console_enabled": True,
+            "events": {"trade_placed": True},
+        }
+        manager = NotificationManager(config=config)
+        trade_data = {"market_id": "123", "side": "YES", "price": 0.55, "size": 100}
+        result = manager.notify_trade_placed(trade_data)
+
+        assert result is True
+
     @patch.object(NotificationManager, "send_webhook")
     def test_notify_pnl_update_enabled(self, mock_send_webhook: Mock) -> None:
         """Test notify_pnl_update when event enabled."""
@@ -213,6 +226,19 @@ class TestNotificationManager:
 
         assert result is False
 
+    def test_notify_pnl_update_console_only(self) -> None:
+        """Test notify_pnl_update when console enabled but webhook disabled."""
+        config = {
+            "enabled": False,
+            "console_enabled": True,
+            "events": {"pnl_update": True},
+        }
+        manager = NotificationManager(config=config)
+        pnl_data = {"total_pnl": 150.0, "realized": 100.0, "unrealized": 50.0}
+        result = manager.notify_pnl_update(pnl_data)
+
+        assert result is True
+
     @patch.object(NotificationManager, "send_webhook")
     def test_notify_cycle_complete_enabled(self, mock_send_webhook: Mock) -> None:
         """Test notify_cycle_complete when event enabled."""
@@ -236,6 +262,19 @@ class TestNotificationManager:
         result = manager.notify_cycle_complete({})
 
         assert result is False
+
+    def test_notify_cycle_complete_console_only(self) -> None:
+        """Test notify_cycle_complete when console enabled but webhook disabled."""
+        config = {
+            "enabled": False,
+            "console_enabled": True,
+            "events": {"cycle_complete": True},
+        }
+        manager = NotificationManager(config=config)
+        cycle_data = {"trades_placed": 2, "markets_scanned": 5}
+        result = manager.notify_cycle_complete(cycle_data)
+
+        assert result is True
 
 
 class TestGlobalNotificationManager:

@@ -722,3 +722,15 @@ Run with: `python3 scripts/trading_loop.py`
 - Package installable with working console scripts
 - Docker and CI/CD pipeline configured
 - Health check system operational for Docker monitoring
+
+### Testing: Improved notifications module coverage (2026-08-17)
+- Added 3 new tests for console-only notification paths:
+  - `test_notify_trade_placed_console_only`
+  - `test_notify_pnl_update_console_only`
+  - `test_notify_cycle_complete_console_only`
+- These cover the `return True` branches when console logging is enabled but webhook is disabled
+- notifications.py coverage improved from 96% to 99% (only 1 line remaining)
+- Total test count: 131 (was 128)
+- Overall src/ coverage improved from 59% to 77%
+- All 131 tests pass with real API calls (no mocks)
+- Ruff linting and mypy type checking clean
