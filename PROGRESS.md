@@ -352,3 +352,11 @@ Run with: `python3 scripts/trading_loop.py`
 - Outputs detailed JSON results to `data/backtest_results.json`
 - All linting (ruff) and type checking (mypy) pass
 - Example run: 10 steps on 7 days data showed KellyQuarter as best strategy (0.91% ROI)
+
+### Config Integration: Added backtest section to config.yaml (2026-08-17)
+- Added `backtest` section to config.yaml with all backtest parameters:
+  - lookback_days, step_minutes, initial_bankroll, max_positions
+  - market_spread_bps, model_path, output_file, use_cache, train_model
+- Updated `scripts/backtest_strategies.py` to use config values as CLI defaults
+- All 58 tests pass, ruff and mypy checks clean
+- Backtest script now fully integrated with centralized configuration system

@@ -591,16 +591,16 @@ def main() -> None:
         "--max-steps", type=int, default=None, help="Maximum steps to simulate (for quick testing)"
     )
     parser.add_argument(
-        "--model", type=str, default=MODEL_PATH, help=f"Path to trained model (default: {MODEL_PATH})"
+        "--model", type=str, default=_backtest_config.get("model_path", MODEL_PATH), help=f"Path to trained model (default: {_backtest_config.get('model_path', MODEL_PATH)})"
     )
     parser.add_argument(
-        "--output", type=str, default="data/backtest_results.json", help="Output file for results"
+        "--output", type=str, default=_backtest_config.get("output_file", "data/backtest_results.json"), help="Output file for results"
     )
     parser.add_argument(
         "--no-cache", action="store_true", help="Don't use cached klines data"
     )
     parser.add_argument(
-        "--train-model", action="store_true", help="Train model from scratch before backtest"
+        "--train-model", action="store_true", default=_backtest_config.get("train_model", False), help="Train model from scratch before backtest"
     )
 
     args = parser.parse_args()
