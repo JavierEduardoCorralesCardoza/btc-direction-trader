@@ -89,6 +89,25 @@ class TestBinanceFeed:
         imbalance = calculate_order_book_imbalance(ob)
         assert -1.0 <= imbalance <= 1.0
 
+    def test_order_book_imbalance_zero_volume(self):
+        """Test imbalance returns 0 when bid and ask volumes are zero."""
+        empty_ob = {"bids": [], "asks": [], "last_update_id": 0}
+        imbalance = calculate_order_book_imbalance(empty_ob)
+        assert imbalance == 0.0
+
+    def test_get_klines_with_time_params(self):
+        """Test get_klines with start_time and end_time parameters."""
+        import time
+
+        end_time = int(time.time() * 1000)
+        start_time = end_time - (60 * 60 * 1000)  # 1 hour ago
+        klines = get_klines(limit=10, start_time=start_time, end_time=end_time)
+        assert isinstance(klines, list)
+        assert len(klines) <= 10
+        for k in klines:
+            assert k["open_time"] >= start_time
+            assert k["close_time"] <= end_time
+
     def test_get_klines_as_dataframe(self):
         """Test DataFrame conversion."""
         df = get_klines_as_dataframe(limit=50)

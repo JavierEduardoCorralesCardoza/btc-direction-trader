@@ -573,3 +573,11 @@ Run with: `python3 scripts/trading_loop.py`
 - All 126 tests pass (121 original + 5 new)
 - Ruff linting and mypy type checking clean
 - Improved coverage of helper functions in backtest_strategies.py
+
+### Testing: Added tests for binance_feed.py edge cases (2026-08-17)
+- Added `test_order_book_imbalance_zero_volume`: tests imbalance returns 0 when bid/ask volumes are zero (covers line 162-163)
+- Added `test_get_klines_with_time_params`: tests get_klines with start_time and end_time parameters (covers lines 66, 68)
+- Total test count: 128 tests (126 original + 2 new)
+- All 128 tests pass with real API calls (no mocks)
+- Ruff linting and mypy type checking clean
+- Improved coverage of binance_feed.py edge cases
