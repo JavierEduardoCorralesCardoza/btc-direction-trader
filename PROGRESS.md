@@ -411,3 +411,16 @@ Run with: `python3 scripts/trading_loop.py`
 - Added `notifications` section to config.yaml with enabled flag, webhook_url, events, and template
 - All 76 tests pass, ruff and mypy checks clean
 - Notifications disabled by default for backward compatibility
+
+### Testing: Added tests for notification system (2026-08-17)
+- Created `tests/test_notifications.py` with 23 tests covering:
+  - NotificationEvent dataclass creation
+  - NotificationManager initialization with various configs
+  - Event filtering (enabled/disabled, per-event config)
+  - Message formatting with templates (including empty template)
+  - Webhook sending (success, failure, no URL)
+  - All three notification types: trade_placed, pnl_update, cycle_complete
+  - Global singleton manager and convenience functions
+  - Integration test with config.yaml structure
+- All 99 tests pass (76 original + 23 new)
+- Ruff linting and mypy type checking clean
