@@ -451,3 +451,10 @@ Run with: `python3 scripts/trading_loop.py`
 - Added LICENSE file (MIT)
 - All 100 tests pass
 - Ruff linting and mypy type checking clean
+
+### CI/CD: Added GitHub Actions workflow (2026-08-17)
+- Created `.github/workflows/ci.yml` for automated CI on push/PR
+- Runs ruff linting, mypy type checking, and all 100 tests
+- Verifies package installation and CLI entry points work
+- Uses real API calls for integration tests (no mocks)
+- All checks pass locally
