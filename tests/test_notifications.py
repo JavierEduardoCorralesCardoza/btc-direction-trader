@@ -202,6 +202,34 @@ class TestNotificationManager:
 
         assert result is True
 
+    def test_notify_trade_placed_webhook_only(self) -> None:
+        """Test notify_trade_placed when webhook enabled but console disabled."""
+        config = {
+            "enabled": True,
+            "console_enabled": False,
+            "events": {"trade_placed": True},
+            "webhook_url": "https://test.com",
+        }
+        manager = NotificationManager(config=config)
+        with patch.object(manager, "send_webhook", return_value=True) as mock_send:
+            trade_data = {"market_id": "123", "side": "YES", "price": 0.55, "size": 100}
+            result = manager.notify_trade_placed(trade_data)
+
+            assert result is True
+            mock_send.assert_called_once()
+
+    def test_log_console_returns_early_when_disabled(self) -> None:
+        """Test _log_console returns early when console_enabled is False."""
+        config = {"console_enabled": False}
+        manager = NotificationManager(config=config)
+        event = NotificationEvent(
+            event_type="TEST",
+            timestamp="2026-01-01 12:00:00 UTC",
+            details={"key": "value"},
+        )
+        # Should not raise, just return early
+        manager._log_console(event)
+
     @patch.object(NotificationManager, "send_webhook")
     def test_notify_pnl_update_enabled(self, mock_send_webhook: Mock) -> None:
         """Test notify_pnl_update when event enabled."""

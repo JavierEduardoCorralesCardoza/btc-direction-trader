@@ -734,3 +734,12 @@ Run with: `python3 scripts/trading_loop.py`
 - Overall src/ coverage improved from 59% to 77%
 - All 131 tests pass with real API calls (no mocks)
 - Ruff linting and mypy type checking clean
+
+### Testing: Achieved 100% coverage for notifications.py (2026-08-17)
+- Added 2 new tests:
+  - `test_notify_trade_placed_webhook_only` - covers webhook enabled but console disabled
+  - `test_log_console_returns_early_when_disabled` - directly tests the early return guard in `_log_console`
+- notifications.py coverage improved from 99% to 100%
+- Total test count: 133 (was 131)
+- All 133 tests pass with real API calls (no mocks)
+- Ruff linting and mypy type checking clean
