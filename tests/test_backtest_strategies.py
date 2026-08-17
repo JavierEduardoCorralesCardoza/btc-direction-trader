@@ -3,8 +3,10 @@
 Tests for backtest_strategies.py
 """
 
+import json
 import os
 import sys
+import tempfile
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -13,7 +15,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
-from scripts.backtest_strategies import BacktestEngine, SimulatedMarket
+from scripts.backtest_strategies import BacktestEngine, SimulatedMarket, save_results
 
 
 class TestSimulatedMarket:
@@ -429,6 +431,163 @@ class TestBacktestIntegration:
         assert "close" in df.columns
         assert "volume" in df.columns
         assert isinstance(df.index, pd.DatetimeIndex)
+
+
+class TestBacktestHelpers:
+    """Tests for helper functions in backtest_strategies.py."""
+
+    def test_convert_numpy_types(self):
+        """Test conversion of numpy types to Python types."""
+        # Access the internal convert function via save_results's closure
+        # We'll test by calling save_results with various numpy types
+        from scripts.backtest_strategies import save_results
+
+        # The convert function is nested, so we test through save_results
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+            temp_file = f.name
+
+        try:
+            # Test with various numpy types
+            test_data = {
+                "int_val": np.int64(42),
+                "float_val": np.float64(3.14),
+                "bool_val": np.bool_(True),
+                "array_val": np.array([1, 2, 3]),
+                "timestamp_val": pd.Timestamp("2024-01-01 12:00:00"),
+                "nested": {
+                    "int_val": np.int32(100),
+                    "list_val": [np.float32(1.5), np.float32(2.5)],
+                },
+            }
+            save_results(test_data, temp_file)
+
+            with open(temp_file) as f:
+                loaded = json.load(f)
+
+            assert loaded["int_val"] == 42
+            assert loaded["float_val"] == 3.14
+            assert loaded["bool_val"] is True
+            assert loaded["array_val"] == [1, 2, 3]
+            assert loaded["timestamp_val"] == "2024-01-01T12:00:00"
+            assert loaded["nested"]["int_val"] == 100
+            assert loaded["nested"]["list_val"] == [1.5, 2.5]
+        finally:
+            if os.path.exists(temp_file):
+                os.remove(temp_file)
+
+    def test_save_results_creates_directory(self):
+        """Test save_results creates output directory if it doesn't exist."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output_file = os.path.join(tmpdir, "subdir", "results.json")
+            test_data = {"summary": {"roi_pct": 5.5}, "trades": []}
+            save_results(test_data, output_file)
+
+            assert os.path.exists(output_file)
+            with open(output_file) as f:
+                loaded = json.load(f)
+            assert loaded["summary"]["roi_pct"] == 5.5
+
+    def test_save_results_overwrites_existing(self):
+        """Test save_results overwrites existing file."""
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+            temp_file = f.name
+            json.dump({"old": "data"}, f)
+
+        try:
+            save_results({"new": "data"}, temp_file)
+            with open(temp_file) as f:
+                loaded = json.load(f)
+            assert loaded == {"new": "data"}
+        finally:
+            if os.path.exists(temp_file):
+                os.remove(temp_file)
+
+
+class TestPrintResults:
+    """Tests for print_results function."""
+
+    def test_print_results_runs_without_error(self, capsys):
+        """Test print_results executes without error."""
+        from scripts.backtest_strategies import print_results
+
+        results = {
+            "summary": {
+                "initial_bankroll": 10000.0,
+                "final_bankroll": 10500.0,
+                "total_pnl": 500.0,
+                "roi_pct": 5.0,
+                "total_trades": 10,
+                "winning_trades": 6,
+                "win_rate": 0.6,
+                "total_volume": 100000.0,
+                "sharpe_ratio": 1.5,
+                "max_drawdown_pct": 2.5,
+                "steps_simulated": 100,
+            },
+            "strategies": {
+                "EdgeOnly": {
+                    "trades": 5,
+                    "wins": 3,
+                    "win_rate": 0.6,
+                    "total_pnl": 300.0,
+                    "avg_pnl_per_trade": 60.0,
+                    "total_size": 50000.0,
+                    "roi_pct": 3.0,
+                },
+                "DirectionConfirmed": {
+                    "trades": 3,
+                    "wins": 2,
+                    "win_rate": 0.67,
+                    "total_pnl": 150.0,
+                    "avg_pnl_per_trade": 50.0,
+                    "total_size": 30000.0,
+                    "roi_pct": 1.5,
+                },
+            },
+        }
+
+        print_results(results)
+        captured = capsys.readouterr()
+        assert "BACKTEST RESULTS" in captured.out
+        assert "EdgeOnly" in captured.out
+        assert "$10,500.00" in captured.out
+        assert "Best Strategy" in captured.out
+
+    def test_print_results_empty_strategies(self, capsys):
+        """Test print_results with no trades."""
+        from scripts.backtest_strategies import print_results
+
+        results = {
+            "summary": {
+                "initial_bankroll": 10000.0,
+                "final_bankroll": 10000.0,
+                "total_pnl": 0.0,
+                "roi_pct": 0.0,
+                "total_trades": 0,
+                "winning_trades": 0,
+                "win_rate": 0.0,
+                "total_volume": 0.0,
+                "sharpe_ratio": 0.0,
+                "max_drawdown_pct": 0.0,
+                "steps_simulated": 10,
+            },
+            "strategies": {
+                "EdgeOnly": {
+                    "trades": 0,
+                    "wins": 0,
+                    "win_rate": 0.0,
+                    "total_pnl": 0.0,
+                    "avg_pnl_per_trade": 0.0,
+                    "total_size": 0.0,
+                    "roi_pct": 0.0,
+                },
+            },
+        }
+
+        print_results(results)
+        captured = capsys.readouterr()
+        assert "BACKTEST RESULTS" in captured.out
+        assert "0" in captured.out
 
 
 if __name__ == "__main__":

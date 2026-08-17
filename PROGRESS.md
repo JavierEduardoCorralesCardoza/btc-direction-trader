@@ -563,3 +563,13 @@ Run with: `python3 scripts/trading_loop.py`
 - Package installable with working console scripts
 - Docker and CI/CD pipeline configured
 - Health check system operational for Docker monitoring
+
+### Testing: Added tests for backtest_strategies.py helpers (2026-08-17)
+- Created `TestBacktestHelpers` class with 3 tests covering:
+  - `convert` function for numpy type JSON serialization (int, float, bool, array, timestamp, nested)
+  - `save_results` directory creation and file overwrite behavior
+- Created `TestPrintResults` class with 2 tests covering:
+  - `print_results` output formatting with normal and empty strategy data
+- All 126 tests pass (121 original + 5 new)
+- Ruff linting and mypy type checking clean
+- Improved coverage of helper functions in backtest_strategies.py
