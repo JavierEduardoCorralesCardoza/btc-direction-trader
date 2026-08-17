@@ -379,3 +379,13 @@ Run with: `python3 scripts/trading_loop.py`
 - Ruff linting: clean (no issues found in all source files)
 - Mypy type checking: clean (success on src/ and scripts/)
 - Backtest script verified working with real cached data
+
+### Enhancement: Added view_backtest.py utility script (2026-08-17)
+- Created `scripts/view_backtest.py` to display backtest results in human-readable format
+- Shows summary (bankroll, PnL, ROI, win rate, Sharpe, max drawdown)
+- Strategy breakdown with per-strategy trades, wins, volume, PnL, ROI
+- Equity curve display with timestamps and bankroll
+- Individual trade details with entry/exit times, sizes, prices, PnL
+- CLI filtering options: --limit, --no-summary, --no-strategies, --no-equity, --no-trades
+- Complements `scripts/view_trades.py` for paper trading monitoring
+- All linting (ruff) and type checking (mypy) pass
