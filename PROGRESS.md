@@ -402,3 +402,12 @@ Run with: `python3 scripts/trading_loop.py`
 - Project is production-ready for paper trading
 - Configuration system fully integrated across all components
 - Package installable with working console scripts
+
+### Enhancement: Added Notification System (2026-08-17)
+- Created `src/notifications.py` with webhook-based notification support
+- Supports Discord, Slack, and custom webhook endpoints
+- Configurable events: trade_placed, pnl_update, cycle_complete
+- Integrated into `scripts/trading_loop.py` for real-time alerts
+- Added `notifications` section to config.yaml with enabled flag, webhook_url, events, and template
+- All 76 tests pass, ruff and mypy checks clean
+- Notifications disabled by default for backward compatibility

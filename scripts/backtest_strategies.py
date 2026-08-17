@@ -235,7 +235,9 @@ class BacktestEngine:
         step_count = 0
         for idx in range(start_idx, end_idx, self.step_minutes):
             if step_count % 100 == 0:
-                print(f"  Step {step_count}: idx={idx}, bankroll=${self.bankroll:,.2f}, open_positions={len(self.open_positions)}")
+                print(
+                    f"  Step {step_count}: idx={idx}, bankroll=${self.bankroll:,.2f}, open_positions={len(self.open_positions)}"
+                )
 
             timestamp = self.klines_df.index[idx]
             current_price = float(self.klines_df.iloc[idx]["close"])
@@ -245,7 +247,9 @@ class BacktestEngine:
 
             # Get prediction from loaded model (it calls build_features internally)
             try:
-                predictor_result = self.predictor.predict_live(historical_df, order_book_imbalance=0.0)
+                predictor_result = self.predictor.predict_live(
+                    historical_df, order_book_imbalance=0.0
+                )
 
             except Exception as e:
                 print(f"    Error getting prediction: {e}")
@@ -300,18 +304,20 @@ class BacktestEngine:
                         self.bankroll += pnl
 
                         won = pnl > 0
-                        self.closed_trades.append({
-                            "entry_time": pos["entry_time"].isoformat(),
-                            "exit_time": timestamp.isoformat(),
-                            "strategy": pos["strategy"],
-                            "side": pos["side"],
-                            "size": pos["size"],
-                            "entry_price": pos["entry_price"],
-                            "exit_price": future_price,
-                            "pnl": pnl,
-                            "won": won,
-                            "market_question": pos["market"].question,
-                        })
+                        self.closed_trades.append(
+                            {
+                                "entry_time": pos["entry_time"].isoformat(),
+                                "exit_time": timestamp.isoformat(),
+                                "strategy": pos["strategy"],
+                                "side": pos["side"],
+                                "size": pos["size"],
+                                "entry_price": pos["entry_price"],
+                                "exit_price": future_price,
+                                "pnl": pnl,
+                                "won": won,
+                                "market_question": pos["market"].question,
+                            }
+                        )
 
                         # Update strategy stats
                         stats = self.strategy_stats[pos["strategy"]]
@@ -327,11 +333,13 @@ class BacktestEngine:
             self.open_positions = new_open
 
             # Record equity
-            self.equity_curve.append({
-                "timestamp": timestamp.isoformat(),
-                "bankroll": self.bankroll,
-                "open_positions": len(self.open_positions),
-            })
+            self.equity_curve.append(
+                {
+                    "timestamp": timestamp.isoformat(),
+                    "bankroll": self.bankroll,
+                    "open_positions": len(self.open_positions),
+                }
+            )
 
             step_count += 1
 
@@ -344,18 +352,20 @@ class BacktestEngine:
             pnl = self.resolve_position(pos, final_price)
             self.bankroll += pnl
             won = pnl > 0
-            self.closed_trades.append({
-                "entry_time": pos["entry_time"].isoformat(),
-                "exit_time": final_timestamp.isoformat(),
-                "strategy": pos["strategy"],
-                "side": pos["side"],
-                "size": pos["size"],
-                "entry_price": pos["entry_price"],
-                "exit_price": final_price,
-                "pnl": pnl,
-                "won": won,
-                "market_question": pos["market"].question,
-            })
+            self.closed_trades.append(
+                {
+                    "entry_time": pos["entry_time"].isoformat(),
+                    "exit_time": final_timestamp.isoformat(),
+                    "strategy": pos["strategy"],
+                    "side": pos["side"],
+                    "size": pos["size"],
+                    "entry_price": pos["entry_price"],
+                    "exit_price": final_price,
+                    "pnl": pnl,
+                    "won": won,
+                    "market_question": pos["market"].question,
+                }
+            )
             stats = self.strategy_stats[pos["strategy"]]
             stats["total_pnl"] += pnl
             if won:
@@ -491,7 +501,9 @@ def load_or_fetch_data(lookback_days: int, use_cached: bool = True) -> pd.DataFr
 def load_predictor(model_path: str = MODEL_PATH) -> DirectionPredictor:
     """Load the trained predictor model."""
     if not os.path.exists(model_path):
-        raise FileNotFoundError(f"Model not found at {model_path}. Run direction_predictor.py first.")
+        raise FileNotFoundError(
+            f"Model not found at {model_path}. Run direction_predictor.py first."
+        )
 
     print(f"Loading model from {model_path}...")
     predictor = DirectionPredictor.load(model_path)
@@ -549,13 +561,13 @@ def print_results(results: dict[str, Any]) -> None:
     print("\n" + "-" * 60)
     print("PER-STRATEGY PERFORMANCE")
     print("-" * 60)
-    print(f"{'Strategy':<20} {'Trades':>8} {'Wins':>6} {'Win%':>7} {'PnL':>12} {'Avg PnL':>10} {'ROI%':>8}")
+    print(
+        f"{'Strategy':<20} {'Trades':>8} {'Wins':>6} {'Win%':>7} {'PnL':>12} {'Avg PnL':>10} {'ROI%':>8}"
+    )
     print("-" * 60)
 
     # Sort by total PnL
-    sorted_strategies = sorted(
-        strategies.items(), key=lambda x: x[1]["total_pnl"], reverse=True
-    )
+    sorted_strategies = sorted(strategies.items(), key=lambda x: x[1]["total_pnl"], reverse=True)
 
     for name, stats in sorted_strategies:
         print(
@@ -568,40 +580,64 @@ def print_results(results: dict[str, Any]) -> None:
 
     # Best strategy
     best = sorted_strategies[0]
-    print(f"\nBest Strategy: {best[0]} (PnL: ${best[1]['total_pnl']:,.2f}, ROI: {best[1]['roi_pct']:.2f}%)")
+    print(
+        f"\nBest Strategy: {best[0]} (PnL: ${best[1]['total_pnl']:,.2f}, ROI: {best[1]['roi_pct']:.2f}%)"
+    )
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Backtest trading strategies on historical data")
     parser.add_argument(
-        "--days", type=int, default=DEFAULT_LOOKBACK_DAYS, help=f"Days of historical data (default: {DEFAULT_LOOKBACK_DAYS})"
+        "--days",
+        type=int,
+        default=DEFAULT_LOOKBACK_DAYS,
+        help=f"Days of historical data (default: {DEFAULT_LOOKBACK_DAYS})",
     )
     parser.add_argument(
-        "--step", type=int, default=DEFAULT_STEP_MINUTES, help=f"Step size in minutes (default: {DEFAULT_STEP_MINUTES})"
+        "--step",
+        type=int,
+        default=DEFAULT_STEP_MINUTES,
+        help=f"Step size in minutes (default: {DEFAULT_STEP_MINUTES})",
     )
     parser.add_argument(
-        "--bankroll", type=float, default=DEFAULT_INITIAL_BANKROLL, help=f"Initial bankroll (default: {DEFAULT_INITIAL_BANKROLL})"
+        "--bankroll",
+        type=float,
+        default=DEFAULT_INITIAL_BANKROLL,
+        help=f"Initial bankroll (default: {DEFAULT_INITIAL_BANKROLL})",
     )
     parser.add_argument(
-        "--max-positions", type=int, default=DEFAULT_MAX_POSITIONS, help=f"Max concurrent positions (default: {DEFAULT_MAX_POSITIONS})"
+        "--max-positions",
+        type=int,
+        default=DEFAULT_MAX_POSITIONS,
+        help=f"Max concurrent positions (default: {DEFAULT_MAX_POSITIONS})",
     )
     parser.add_argument(
-        "--spread", type=float, default=DEFAULT_MARKET_SPREAD_BPS, help=f"Market spread in bps (default: {DEFAULT_MARKET_SPREAD_BPS})"
+        "--spread",
+        type=float,
+        default=DEFAULT_MARKET_SPREAD_BPS,
+        help=f"Market spread in bps (default: {DEFAULT_MARKET_SPREAD_BPS})",
     )
     parser.add_argument(
         "--max-steps", type=int, default=None, help="Maximum steps to simulate (for quick testing)"
     )
     parser.add_argument(
-        "--model", type=str, default=_backtest_config.get("model_path", MODEL_PATH), help=f"Path to trained model (default: {_backtest_config.get('model_path', MODEL_PATH)})"
+        "--model",
+        type=str,
+        default=_backtest_config.get("model_path", MODEL_PATH),
+        help=f"Path to trained model (default: {_backtest_config.get('model_path', MODEL_PATH)})",
     )
     parser.add_argument(
-        "--output", type=str, default=_backtest_config.get("output_file", "data/backtest_results.json"), help="Output file for results"
+        "--output",
+        type=str,
+        default=_backtest_config.get("output_file", "data/backtest_results.json"),
+        help="Output file for results",
     )
+    parser.add_argument("--no-cache", action="store_true", help="Don't use cached klines data")
     parser.add_argument(
-        "--no-cache", action="store_true", help="Don't use cached klines data"
-    )
-    parser.add_argument(
-        "--train-model", action="store_true", default=_backtest_config.get("train_model", False), help="Train model from scratch before backtest"
+        "--train-model",
+        action="store_true",
+        default=_backtest_config.get("train_model", False),
+        help="Train model from scratch before backtest",
     )
 
     args = parser.parse_args()

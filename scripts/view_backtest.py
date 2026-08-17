@@ -43,7 +43,9 @@ def print_strategy_breakdown(strategies: dict) -> None:
     print(f"\n{'='*90}")
     print("STRATEGY BREAKDOWN")
     print(f"{'='*90}")
-    print(f"{'Strategy':<22}  {'Trades':>6}  {'Wins':>5}  {'Win%':>6}  {'Volume':>10}  {'PnL':>10}  {'ROI%':>7}")
+    print(
+        f"{'Strategy':<22}  {'Trades':>6}  {'Wins':>5}  {'Win%':>6}  {'Volume':>10}  {'PnL':>10}  {'ROI%':>7}"
+    )
     print("-" * 90)
 
     for strategy, stats in sorted(
@@ -171,7 +173,9 @@ def main() -> None:
         print_strategy_breakdown(data["strategies"])
 
     if not args.no_equity:
-        print_equity_curve(data.get("equity_curve", []), limit=args.limit if args.limit > 0 else None)
+        print_equity_curve(
+            data.get("equity_curve", []), limit=args.limit if args.limit > 0 else None
+        )
 
     if not args.no_trades:
         print_trades(data.get("trades", []), limit=args.limit if args.limit > 0 else None)

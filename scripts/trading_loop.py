@@ -24,6 +24,11 @@ from binance_feed import (
 )
 from config import get_config, load_config
 from direction_predictor import DirectionPredictor
+from notifications import (
+    notify_cycle_complete,
+    notify_pnl_update,
+    notify_trade_placed,
+)
 from polymarket_trader import (
     Market,
     PaperTrade,
@@ -241,6 +246,21 @@ class TradingLoop:
                 )
                 placed_trades.append({"trade": mock_trade, "signal": trade_signal})
                 self.total_trades_placed += 1
+                # Notify trade placed (dry run)
+                notify_trade_placed(
+                    {
+                        "mode": "dry_run",
+                        "strategy": trade_signal.strategy_name,
+                        "market_id": market.id,
+                        "market_question": market.question[:100],
+                        "side": trade_signal.side,
+                        "size": trade_signal.size,
+                        "price": trade_price,
+                        "edge_bps": trade_signal.edge_bps,
+                        "reason": trade_signal.reason,
+                        "cycle": self.cycle_count,
+                    }
+                )
             else:
                 try:
                     placed_trade = place_paper_trade(
@@ -259,6 +279,21 @@ class TradingLoop:
                         f"${trade_signal.size:.2f} @ {placed_trade.price:.4f} | edge={trade_signal.edge_bps:.1f}bps | "
                         f"reason: {trade_signal.reason}"
                     )
+                    # Notify trade placed (live)
+                    notify_trade_placed(
+                        {
+                            "mode": "live",
+                            "strategy": trade_signal.strategy_name,
+                            "market_id": market.id,
+                            "market_question": market.question[:100],
+                            "side": trade_signal.side,
+                            "size": trade_signal.size,
+                            "price": placed_trade.price,
+                            "edge_bps": trade_signal.edge_bps,
+                            "reason": trade_signal.reason,
+                            "cycle": self.cycle_count,
+                        }
+                    )
                 except Exception as e:
                     logger.error(f"Failed to place trade: {e}")
 
@@ -275,6 +310,19 @@ class TradingLoop:
                 f"open={summary['open_count']} | closed={summary['closed_count']} | "
                 f"win_rate={summary['win_rate']:.1%} | "
                 f"total_volume=${summary['total_volume']:.2f}"
+            )
+            # Notify PnL update
+            notify_pnl_update(
+                {
+                    "total_pnl": summary["total_pnl"],
+                    "open_positions": summary["open_count"],
+                    "closed_positions": summary["closed_count"],
+                    "win_rate": summary["win_rate"],
+                    "total_volume": summary["total_volume"],
+                    "realized_pnl": summary.get("realized_pnl", 0),
+                    "unrealized_pnl": summary.get("unrealized_pnl", 0),
+                    "cycle": self.cycle_count,
+                }
             )
         except Exception as e:
             logger.error(f"PnL update failed: {e}")
@@ -319,6 +367,20 @@ class TradingLoop:
             f"CYCLE #{self.cycle_count} COMPLETED in {elapsed:.1f}s | "
             f"Trades placed: {len(placed_trades)} | "
             f"Total trades: {self.total_trades_placed}"
+        )
+
+        # Notify cycle complete
+        notify_cycle_complete(
+            {
+                "cycle": self.cycle_count,
+                "duration_seconds": round(elapsed, 1),
+                "trades_placed": len(placed_trades),
+                "total_trades": self.total_trades_placed,
+                "btc_price": price,
+                "prediction": predictor_result.get("direction"),
+                "confidence": predictor_result.get("confidence", 0),
+                "best_model": predictor_result.get("best_model"),
+            }
         )
 
     def run(self) -> None:
