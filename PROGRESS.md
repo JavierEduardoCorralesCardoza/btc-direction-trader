@@ -458,3 +458,13 @@ Run with: `python3 scripts/trading_loop.py`
 - Verifies package installation and CLI entry points work
 - Uses real API calls for integration tests (no mocks)
 - All checks pass locally
+
+### Testing: Added tests for CLI entry points (2026-08-17)
+- Created `tests/test_cli.py` with 7 tests covering:
+  - Import verification for `src/cli.py` and `src/cli_view.py`
+  - Project root path insertion verification
+  - Integration tests via subprocess for `--help` flags
+- CLI entry point coverage improved from 0% to 86%
+- Total test coverage improved from 75% to 76%
+- All 107 tests pass (100 original + 7 new)
+- Ruff linting and mypy type checking clean
