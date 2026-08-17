@@ -1,0 +1,78 @@
+version: '3.8'
+
+services:
+  btc-trader:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: btc-direction-trader
+    restart: unless-stopped
+    environment:
+      - PYTHONUNBUFFERED=1
+      - TZ=UTC
+    volumes:
+      # Persist data, models, and logs
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./logs:/app/logs
+      # Allow config override
+      - ./config.yaml:/app/config.yaml:ro
+    # Run in dry-run mode by default for safety
+    # Remove --dry-run --once for live paper trading
+    command: ["--dry-run", "--once"]
+    # For live trading, use:
+    # command: []
+
+  # Optional: Run backtest as a one-off job
+  btc-backtest:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: btc-direction-backtest
+    environment:
+      - PYTHONUNBUFFERED=1
+      - TZ=UTC
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./logs:/app/logs
+      - ./config.yaml:/app/config.yaml:ro
+    command: ["python", "scripts/backtest_strategies.py", "--help"]
+    profiles:
+      - tools
+
+  # Optional: View trades utility
+  btc-view-trades:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: btc-view-trades
+    environment:
+      - PYTHONUNBUFFERED=1
+      - TZ=UTC
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./logs:/app/logs
+      - ./config.yaml:/app/config.yaml:ro
+    command: ["btc-view-trades", "--help"]
+    profiles:
+      - tools
+
+  # Optional: View backtest results
+  btc-view-backtest:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: btc-view-backtest
+    environment:
+      - PYTHONUNBUFFERED=1
+      - TZ=UTC
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./logs:/app/logs
+      - ./config.yaml:/app/config.yaml:ro
+    command: ["python", "scripts/view_backtest.py", "--help"]
+    profiles:
+      - tools

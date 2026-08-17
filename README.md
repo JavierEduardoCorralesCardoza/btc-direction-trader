@@ -76,9 +76,38 @@ This system predicts BTC price direction over 5-minute horizons and automaticall
 
 ## Installation
 
+### Option 1: Local Development
 ```bash
 pip install -r requirements.txt
 ```
+
+### Option 2: Docker (Recommended for Production)
+```bash
+# Build the image
+docker build -t btc-direction-trader .
+
+# Run in dry-run mode (safe, no trades written)
+docker run --rm btc-direction-trader --dry-run --once
+
+# Run live paper trading with persistent volumes
+docker-compose up -d
+
+# View logs
+docker-compose logs -f btc-trader
+
+# Run backtest
+docker-compose --profile tools run btc-backtest python scripts/backtest_strategies.py --days 7
+
+# View trades
+docker-compose --profile tools run btc-view-trades
+```
+
+**Requirements:**
+- Python 3.11+ (for local installation)
+- Docker & Docker Compose (for containerized deployment)
+- requests, pandas, numpy, scipy
+- scikit-learn, xgboost, joblib
+- pytest (for tests)
 
 **Requirements:**
 - Python 3.11+

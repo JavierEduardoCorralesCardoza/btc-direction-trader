@@ -434,3 +434,20 @@ Run with: `python3 scripts/trading_loop.py`
 - Added test `test_is_event_enabled_when_console_enabled_only` for new behavior
 - All 100 tests pass (99 original + 1 new)
 - Useful for development and testing without requiring webhook URL
+
+### Deployment: Added Docker support (2026-08-17)
+- Created `Dockerfile` with multi-stage build (builder + runtime)
+- Created `docker-compose.yml` with services for:
+  - `btc-trader`: Main trading loop (dry-run by default for safety)
+  - `btc-backtest`: Backtest script (profile: tools)
+  - `btc-view-trades`: View paper trades utility (profile: tools)
+  - `btc-view-backtest`: View backtest results utility (profile: tools)
+- Created `.dockerignore` for clean build context
+- Non-root user (trader) for security
+- Health check endpoint
+- Persistent volumes for data/, models/, logs/
+- Config override via volume mount
+- Added Docker usage section to README.md
+- Added LICENSE file (MIT)
+- All 100 tests pass
+- Ruff linting and mypy type checking clean
