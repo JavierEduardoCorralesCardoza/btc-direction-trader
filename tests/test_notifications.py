@@ -54,9 +54,14 @@ class TestNotificationManager:
         assert manager.template == "Test: {event} at {timestamp}"
 
     def test_is_event_enabled_when_disabled(self) -> None:
-        """Test is_event_enabled returns False when notifications disabled."""
-        manager = NotificationManager(config={"enabled": False, "events": {"trade_placed": True}})
+        """Test is_event_enabled returns False when both webhook and console disabled."""
+        manager = NotificationManager(config={"enabled": False, "console_enabled": False, "events": {"trade_placed": True}})
         assert manager.is_event_enabled("trade_placed") is False
+
+    def test_is_event_enabled_when_console_enabled_only(self) -> None:
+        """Test is_event_enabled returns True when console enabled but webhook disabled."""
+        manager = NotificationManager(config={"enabled": False, "console_enabled": True, "events": {"trade_placed": True}})
+        assert manager.is_event_enabled("trade_placed") is True
 
     def test_is_event_enabled_when_event_not_configured(self) -> None:
         """Test is_event_enabled returns False for unconfigured event."""

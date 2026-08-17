@@ -115,9 +115,10 @@ logging:
   file: "logs/trading_loop.log"
   console: true
 
-# Notifications (webhook-based)
+# Notifications (webhook-based + console)
 notifications:
   enabled: false
+  console_enabled: true  # Log notifications to console even when webhook disabled
   webhook_url: ""  # Discord, Slack, or custom webhook URL
   events:
     trade_placed: true

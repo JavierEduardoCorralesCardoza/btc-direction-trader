@@ -424,3 +424,13 @@ Run with: `python3 scripts/trading_loop.py`
   - Integration test with config.yaml structure
 - All 99 tests pass (76 original + 23 new)
 - Ruff linting and mypy type checking clean
+
+### Enhancement: Console notifications for development (2026-08-17)
+- Added `console_enabled` config option to notifications section in config.yaml (default: true)
+- Console notifications now work independently of webhook `enabled` flag
+- Added `_should_log_console()` and `_should_send_webhook()` helper methods
+- Updated `is_event_enabled()` to return True if either console or webhook is enabled
+- All notify methods now log to console when `console_enabled: true` and event is configured
+- Added test `test_is_event_enabled_when_console_enabled_only` for new behavior
+- All 100 tests pass (99 original + 1 new)
+- Useful for development and testing without requiring webhook URL

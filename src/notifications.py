@@ -27,7 +27,7 @@ class NotificationEvent:
 
 
 class NotificationManager:
-    """Manages sending notifications via webhook."""
+    """Manages sending notifications via webhook and/or console."""
 
     def __init__(self, config: dict | None = None):
         if config is None:
@@ -36,12 +36,24 @@ class NotificationManager:
         self.webhook_url: str = config.get("webhook_url", "")
         self.events_config: dict[str, bool] = config.get("events", {})
         self.template: str = config.get("template", "")
+        self.console_enabled: bool = config.get("console_enabled", True)
         self._session = requests.Session()
         self._session.headers.update({"Content-Type": "application/json"})
 
     def is_event_enabled(self, event_type: str) -> bool:
-        """Check if an event type should trigger a notification."""
+        """Check if an event type should trigger a notification (webhook or console)."""
+        # Console notifications work independently of webhook enabled flag
+        console_ok = self.console_enabled and bool(self.events_config.get(event_type, False))
+        webhook_ok = self.enabled and bool(self.events_config.get(event_type, False))
+        return console_ok or webhook_ok
+
+    def _should_send_webhook(self, event_type: str) -> bool:
+        """Check if webhook should be sent for this event type."""
         return self.enabled and bool(self.events_config.get(event_type, False))
+
+    def _should_log_console(self, event_type: str) -> bool:
+        """Check if console logging should happen for this event type."""
+        return self.console_enabled and bool(self.events_config.get(event_type, False))
 
     def format_message(self, event: NotificationEvent) -> str:
         """Format notification message using template."""
@@ -75,9 +87,19 @@ class NotificationManager:
             logger.error(f"Failed to send notification: {e}")
             return False
 
+    def _log_console(self, event: NotificationEvent) -> None:
+        """Log notification to console."""
+        if not self.console_enabled:
+            return
+        details_str = json.dumps(event.details, indent=2, default=str)
+        logger.info(
+            f"NOTIFICATION [{event.event_type}] {event.timestamp}\n{details_str}"
+        )
+
     def notify_trade_placed(self, trade_data: dict[str, Any]) -> bool:
         """Send notification when a trade is placed."""
-        if not self.is_event_enabled("trade_placed"):
+        event_type = "trade_placed"
+        if not self.is_event_enabled(event_type):
             return False
 
         event = NotificationEvent(
@@ -85,12 +107,16 @@ class NotificationManager:
             timestamp=time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()),
             details=trade_data,
         )
-        message = self.format_message(event)
-        return self.send_webhook(message)
+        if self._should_log_console(event_type):
+            self._log_console(event)
+        if self._should_send_webhook(event_type):
+            return self.send_webhook(self.format_message(event))
+        return True
 
     def notify_pnl_update(self, pnl_data: dict[str, Any]) -> bool:
         """Send notification on PnL update."""
-        if not self.is_event_enabled("pnl_update"):
+        event_type = "pnl_update"
+        if not self.is_event_enabled(event_type):
             return False
 
         event = NotificationEvent(
@@ -98,12 +124,16 @@ class NotificationManager:
             timestamp=time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()),
             details=pnl_data,
         )
-        message = self.format_message(event)
-        return self.send_webhook(message)
+        if self._should_log_console(event_type):
+            self._log_console(event)
+        if self._should_send_webhook(event_type):
+            return self.send_webhook(self.format_message(event))
+        return True
 
     def notify_cycle_complete(self, cycle_data: dict[str, Any]) -> bool:
         """Send notification when a trading cycle completes."""
-        if not self.is_event_enabled("cycle_complete"):
+        event_type = "cycle_complete"
+        if not self.is_event_enabled(event_type):
             return False
 
         event = NotificationEvent(
@@ -111,8 +141,11 @@ class NotificationManager:
             timestamp=time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()),
             details=cycle_data,
         )
-        message = self.format_message(event)
-        return self.send_webhook(message)
+        if self._should_log_console(event_type):
+            self._log_console(event)
+        if self._should_send_webhook(event_type):
+            return self.send_webhook(self.format_message(event))
+        return True
 
 
 # Global instance for easy access
