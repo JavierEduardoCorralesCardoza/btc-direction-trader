@@ -70,12 +70,10 @@ class SimulatedMarket:
         distance_pct = (target_price - current_price) / current_price
 
         # Base probability from distance (simplified)
-        if distance_pct > 0:
-            # Target above current - YES is "price goes up"
-            base_prob = 0.5 - distance_pct * 10  # Rough heuristic
-        else:
-            # Target below current - YES is "price goes down"
-            base_prob = 0.5 + distance_pct * 10
+        # For UP market (target > current): YES = price goes up, prob < 0.5
+        # For DOWN market (target < current): YES = price goes down, prob > 0.5
+        # Formula: base_prob = 0.5 - distance_pct * 10 works for both
+        base_prob = 0.5 - distance_pct * 10  # Rough heuristic
 
         base_prob = np.clip(base_prob, 0.1, 0.9)
 
@@ -387,14 +385,17 @@ class BacktestEngine:
 
         # Max drawdown
         equity_values = [e["bankroll"] for e in self.equity_curve]
-        peak = equity_values[0]
-        max_dd = 0
-        for val in equity_values:
-            if val > peak:
-                peak = val
-            dd = (peak - val) / peak * 100
-            if dd > max_dd:
-                max_dd = dd
+        if equity_values:
+            peak = equity_values[0]
+            max_dd = 0
+            for val in equity_values:
+                if val > peak:
+                    peak = val
+                dd = (peak - val) / peak * 100
+                if dd > max_dd:
+                    max_dd = dd
+        else:
+            max_dd = 0
 
         # Per-strategy results
         strategy_results = {}

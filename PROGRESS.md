@@ -360,3 +360,22 @@ Run with: `python3 scripts/trading_loop.py`
 - Updated `scripts/backtest_strategies.py` to use config values as CLI defaults
 - All 58 tests pass, ruff and mypy checks clean
 - Backtest script now fully integrated with centralized configuration system
+
+### Session Update (2026-08-17) - Added tests for backtest_strategies.py
+- Created `tests/test_backtest_strategies.py` with 18 new tests covering:
+  - SimulatedMarket initialization (UP, DOWN, ATM markets)
+  - to_opportunity conversion with UP/DOWN/FLAT predictions
+  - Edge calculation (positive and negative)
+  - BacktestEngine initialization and methods
+  - Position resolution (win/loss for YES and NO sides)
+  - Empty results handling
+  - Short backtest run
+  - Data loading structure verification
+- Fixed bug in SimulatedMarket: incorrect probability calculation for DOWN markets
+  - Formula `0.5 + distance_pct * 10` was wrong for negative distance_pct
+  - Changed to `0.5 - distance_pct * 10` which works for both UP and DOWN
+- Fixed edge case in generate_results: handle empty equity_curve
+- All 76 tests pass (58 original + 18 new)
+- Ruff linting: clean (no issues found in all source files)
+- Mypy type checking: clean (success on src/ and scripts/)
+- Backtest script verified working with real cached data
