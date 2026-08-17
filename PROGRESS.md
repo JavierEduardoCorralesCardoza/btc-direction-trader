@@ -656,3 +656,9 @@ Run with: `python3 scripts/trading_loop.py`
 - Package installable with working console scripts
 - Docker and CI/CD pipeline configured
 - Health check system operational for Docker monitoring
+
+### Enhancement: Added CHANGELOG.md (2026-08-17)
+- Created `CHANGELOG.md` following Keep a Changelog format
+- Documents all versions from 0.5.0 to 1.0.0 with Added/Changed/Fixed/Security sections
+- Covers all 5 core priorities, configuration system, backtest script, view utilities, notifications, Docker, CI/CD, health checks
+- All 128 tests pass, ruff and mypy checks clean
