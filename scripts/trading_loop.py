@@ -6,6 +6,7 @@ Updates PnL every hour.
 """
 
 import argparse
+import json
 import logging
 import os
 import signal
@@ -75,6 +76,12 @@ class TradingLoop:
         self.pnl_update_interval = pnl_update_interval
         self.max_trades_per_cycle = max_trades_per_cycle
         self.dry_run = dry_run
+
+        # Health check config
+        health_config = get_config("health_check")
+        self.health_check_enabled = health_config.get("enabled", True)
+        self.health_check_file = health_config.get("file_path", "logs/health_check.json")
+        self.health_check_max_age = health_config.get("max_age_seconds", 600)
 
         # Load predictor
         self.load_predictor()
@@ -382,6 +389,49 @@ class TradingLoop:
                 "best_model": predictor_result.get("best_model"),
             }
         )
+
+        # Write health check file
+        self.write_health_check(
+            price=price,
+            prediction=predictor_result.get("direction") or "FLAT",
+            confidence=predictor_result.get("confidence", 0),
+            best_model=predictor_result.get("best_model") or "none",
+            trades_placed=len(placed_trades),
+            duration_seconds=round(elapsed, 1),
+        )
+
+    def write_health_check(
+        self,
+        price: float,
+        prediction: str,
+        confidence: float,
+        best_model: str,
+        trades_placed: int,
+        duration_seconds: float,
+    ) -> None:
+        """Write health check file with current status."""
+        if not self.health_check_enabled:
+            return
+
+        try:
+            os.makedirs(os.path.dirname(self.health_check_file), exist_ok=True)
+            health_data = {
+                "timestamp": datetime.now().isoformat(),
+                "cycle": self.cycle_count,
+                "status": "healthy",
+                "btc_price": price,
+                "prediction": prediction,
+                "confidence": confidence,
+                "best_model": best_model,
+                "trades_placed_this_cycle": trades_placed,
+                "total_trades_placed": self.total_trades_placed,
+                "cycle_duration_seconds": duration_seconds,
+                "dry_run": self.dry_run,
+            }
+            with open(self.health_check_file, "w") as f:
+                json.dump(health_data, f, indent=2)
+        except Exception as e:
+            logger.warning(f"Failed to write health check file: {e}")
 
     def run(self) -> None:
         """Main loop."""

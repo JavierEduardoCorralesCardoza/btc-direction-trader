@@ -129,3 +129,9 @@ notifications:
     Event: {event}
     Time: {timestamp}
     {details}
+
+# Health Check Settings
+health_check:
+  enabled: true
+  file_path: "logs/health_check.json"
+  max_age_seconds: 600  # Alert if health file older than 10 minutes (2 cycles)

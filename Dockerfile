@@ -51,9 +51,27 @@ RUN mkdir -p /app/data /app/models /app/logs && \
 # Switch to non-root user
 USER trader
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD python -c "import src.binance_feed; print('OK')" || exit 1
+# Health check - verifies the trading loop is running and making progress
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+    CMD python -c "
+import json, os, time
+health_file = 'logs/health_check.json'
+if not os.path.exists(health_file):
+    print('FAIL: health check file not found')
+    exit(1)
+try:
+    with open(health_file) as f:
+        data = json.load(f)
+    age = time.time() - time.mktime(time.strptime(data['timestamp'][:19], '%Y-%m-%dT%H:%M:%S'))
+    max_age = 600
+    if age > max_age:
+        print(f'FAIL: health check stale (age={age:.0f}s > {max_age}s)')
+        exit(1)
+    print(f'OK: cycle={data[\"cycle\"]} age={age:.0f}s status={data[\"status\"]}')
+except Exception as e:
+    print(f'FAIL: {e}')
+    exit(1)
+" || exit 1
 
 # Default command - run trading loop in dry-run mode for safety
 ENTRYPOINT ["btc-trader"]

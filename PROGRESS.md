@@ -482,3 +482,12 @@ Run with: `python3 scripts/trading_loop.py`
 - Configuration system fully integrated across all components
 - Package installable with working console scripts
 - Docker and CI/CD pipeline configured
+
+### Enhancement: Added Health Check File for Docker (2026-08-17)
+- Added `health_check` section to config.yaml with enabled flag, file_path, and max_age_seconds
+- Updated `scripts/trading_loop.py` to write health check file on each successful cycle
+- Health check file includes: timestamp, cycle count, status, BTC price, prediction, confidence, best model, trades placed, duration, dry_run mode
+- Updated Dockerfile HEALTHCHECK to verify health check file exists and is recent (< 10 minutes)
+- All 107 tests pass, ruff and mypy checks clean
+- Verified trading loop creates health check file correctly in dry-run mode
+- Docker health check command validates file freshness and content
