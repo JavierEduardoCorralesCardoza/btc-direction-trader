@@ -506,3 +506,15 @@ Run with: `python3 scripts/trading_loop.py`
 - Package installable with working console scripts
 - Docker and CI/CD pipeline configured
 - Health check system operational for Docker monitoring
+
+### Testing: Added tests for config.py (2026-08-17)
+- Created `tests/test_config.py` with 14 new tests covering:
+  - `_deep_merge` function (basic, nested, empty, non-dict overrides)
+  - `load_config` with missing file (uses defaults), valid file, invalid YAML (fallback), caching
+  - `get_config` for full config, specific sections, nonexistent sections
+  - `reload_config` forces cache clear and reload
+  - Integration test for partial config file merging with defaults
+- config.py coverage improved from 77% to 100%
+- Total test count: 121 tests (107 original + 14 new)
+- All 121 tests pass with real API calls (no mocks)
+- Ruff linting and mypy type checking clean
