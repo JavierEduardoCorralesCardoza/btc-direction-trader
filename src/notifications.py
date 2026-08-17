@@ -92,9 +92,7 @@ class NotificationManager:
         if not self.console_enabled:
             return
         details_str = json.dumps(event.details, indent=2, default=str)
-        logger.info(
-            f"NOTIFICATION [{event.event_type}] {event.timestamp}\n{details_str}"
-        )
+        logger.info(f"NOTIFICATION [{event.event_type}] {event.timestamp}\n{details_str}")
 
     def notify_trade_placed(self, trade_data: dict[str, Any]) -> bool:
         """Send notification when a trade is placed."""

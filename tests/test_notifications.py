@@ -55,12 +55,16 @@ class TestNotificationManager:
 
     def test_is_event_enabled_when_disabled(self) -> None:
         """Test is_event_enabled returns False when both webhook and console disabled."""
-        manager = NotificationManager(config={"enabled": False, "console_enabled": False, "events": {"trade_placed": True}})
+        manager = NotificationManager(
+            config={"enabled": False, "console_enabled": False, "events": {"trade_placed": True}}
+        )
         assert manager.is_event_enabled("trade_placed") is False
 
     def test_is_event_enabled_when_console_enabled_only(self) -> None:
         """Test is_event_enabled returns True when console enabled but webhook disabled."""
-        manager = NotificationManager(config={"enabled": False, "console_enabled": True, "events": {"trade_placed": True}})
+        manager = NotificationManager(
+            config={"enabled": False, "console_enabled": True, "events": {"trade_placed": True}}
+        )
         assert manager.is_event_enabled("trade_placed") is True
 
     def test_is_event_enabled_when_event_not_configured(self) -> None:
@@ -189,7 +193,11 @@ class TestNotificationManager:
     def test_notify_pnl_update_enabled(self, mock_send_webhook: Mock) -> None:
         """Test notify_pnl_update when event enabled."""
         mock_send_webhook.return_value = True
-        config = {"enabled": True, "events": {"pnl_update": True}, "webhook_url": "https://test.com"}
+        config = {
+            "enabled": True,
+            "events": {"pnl_update": True},
+            "webhook_url": "https://test.com",
+        }
         manager = NotificationManager(config=config)
         pnl_data = {"total_pnl": 150.0, "realized": 100.0, "unrealized": 50.0}
         result = manager.notify_pnl_update(pnl_data)
@@ -209,7 +217,11 @@ class TestNotificationManager:
     def test_notify_cycle_complete_enabled(self, mock_send_webhook: Mock) -> None:
         """Test notify_cycle_complete when event enabled."""
         mock_send_webhook.return_value = True
-        config = {"enabled": True, "events": {"cycle_complete": True}, "webhook_url": "https://test.com"}
+        config = {
+            "enabled": True,
+            "events": {"cycle_complete": True},
+            "webhook_url": "https://test.com",
+        }
         manager = NotificationManager(config=config)
         cycle_data = {"trades_placed": 2, "markets_scanned": 5}
         result = manager.notify_cycle_complete(cycle_data)

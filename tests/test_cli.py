@@ -15,6 +15,7 @@ class TestCLIEntryPoint:
             if "src.cli" in sys.modules:
                 del sys.modules["src.cli"]
             import src.cli
+
             # If import succeeds without error, the test passes
             assert src.cli is not None
 
@@ -26,6 +27,7 @@ class TestCLIEntryPoint:
                 del sys.modules["src.cli"]
             # Simulate running as __main__
             import src.cli
+
             src.cli.main = mock_main  # Replace the imported main with our mock
             # The module sets __name__ == "__main__" when run as script
             # We can't easily test that path, but we verified import works
@@ -51,6 +53,7 @@ class TestCLIViewEntryPoint:
             if "src.cli_view" in sys.modules:
                 del sys.modules["src.cli_view"]
             import src.cli_view
+
             assert src.cli_view is not None
 
     def test_cli_view_adds_project_root_to_path(self):
@@ -69,11 +72,12 @@ class TestCLIIntegration:
     def test_btc_trader_help(self):
         """Test that btc-trader --help works."""
         import subprocess
+
         result = subprocess.run(
             [sys.executable, "-m", "src.cli", "--help"],
             capture_output=True,
             text=True,
-            cwd="/workspace/project"
+            cwd="/workspace/project",
         )
         # Should show help and exit 0 (or 2 for argparse help)
         assert result.returncode in (0, 2)
@@ -82,11 +86,12 @@ class TestCLIIntegration:
     def test_btc_view_trades_help(self):
         """Test that btc-view-trades --help works."""
         import subprocess
+
         result = subprocess.run(
             [sys.executable, "-m", "src.cli_view", "--help"],
             capture_output=True,
             text=True,
-            cwd="/workspace/project"
+            cwd="/workspace/project",
         )
         assert result.returncode in (0, 2)
         assert "usage" in result.stdout.lower() or "usage" in result.stderr.lower()
